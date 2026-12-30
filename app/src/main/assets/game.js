@@ -453,6 +453,7 @@
       abilityCd: 4.2,
       fireTrail: !!def.fireTrail,
       size: def.size || 16,
+      scale: def.scale || 1,
       slowFactor: 1,
       slowTimer: 0,
       freezeTimer: 0,
@@ -968,15 +969,49 @@
 
     ctx.drawImage(state.mapCanvas, 0, 0);
 
+    // 2. Animated water shimmer & per-map living atmosphere
     const sh = Math.floor(state.tick * 4) % 4;
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillStyle = state.mapDef.id === 'hollow' ? 'rgba(165,243,252,0.32)' : 'rgba(255,255,255,0.20)';
     for (const [wc, wr] of state.mapDef.waterTiles || []) {
-      ctx.fillRect(wc * MKD.TILE + 4 + sh * 2, wr * MKD.TILE + 10, 5, 1);
+      ctx.fillRect(wc * MKD.TILE + 3 + sh * 2, wr * MKD.TILE + 9, 6, 1);
+      ctx.fillRect(wc * MKD.TILE + 14 - sh * 2, wr * MKD.TILE + 17, 5, 1);
     }
 
+    // Animated Kaiju Breach Portal pulse at waypoint[0]
+    const wp0 = state.mapDef.waypoints[0];
+    const pPulse = 0.25 + 0.22 * Math.sin(state.tick * 5);
+    ctx.fillStyle = `rgba(239,68,68,${pPulse.toFixed(2)})`;
+    ctx.fillRect(wp0[0] * MKD.TILE, wp0[1] * MKD.TILE, MKD.TILE, MKD.TILE);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(wp0[0] * MKD.TILE + 2, wp0[1] * MKD.TILE + 4 + (Math.floor(state.tick * 12) % 14), 2, 3);
+
+    // Map-specific animated landmarks (beacons, torches, pulsing crystals)
+    const blink = Math.floor(state.tick * 3) % 2 === 0;
+    for (const d of state.mapDef.decor || []) {
+      const dx = d.c * MKD.TILE, dy = d.r * MKD.TILE;
+      if (state.mapDef.id === 'tokyo' && (d.type === 'building' || d.type === 'tokyo_tower')) {
+        if (blink) {
+          ctx.fillStyle = '#ef4444';
+          ctx.fillRect(dx + (d.type === 'tokyo_tower' ? 11 : 17), dy + (d.type === 'tokyo_tower' ? 0 : 2), 2, 2);
+        }
+      } else if (state.mapDef.id === 'skull' && d.type === 'totem') {
+        ctx.fillStyle = blink ? '#fde047' : '#f97316';
+        ctx.fillRect(dx + 10, dy + (blink ? 0 : 1), 4, 3);
+      } else if (state.mapDef.id === 'hollow' && (d.type === 'crystal' || d.type === 'crystal_pink' || d.type === 'monolith')) {
+        const glowA = (0.12 + 0.1 * Math.sin(state.tick * 3.5 + d.c)).toFixed(2);
+        ctx.fillStyle = d.type === 'crystal_pink' ? `rgba(244,114,182,${glowA})` : `rgba(56,189,248,${glowA})`;
+        ctx.fillRect(dx + 2, dy + 2, 20, 20);
+      }
+    }
+
+    // 3. Monarch Base HQ at final waypoint + animated radar beacon
     const lastWp = state.mapDef.waypoints[state.mapDef.waypoints.length - 1];
     if (MKD.SPRITES.base) {
-      ctx.drawImage(MKD.SPRITES.base, lastWp[0] * MKD.TILE - 4, lastWp[1] * MKD.TILE - 2);
+      const bx = lastWp[0] * MKD.TILE - 4, by = lastWp[1] * MKD.TILE - 2;
+      ctx.drawImage(MKD.SPRITES.base, bx, by);
+      // Rotating subtle searchlight / radar glint on HQ dome
+      ctx.fillStyle = blink ? '#a5f3fc' : '#38bdf8';
+      ctx.fillRect(bx + 14, by, 2, 2);
     }
 
     if (state.selectedTower) {
@@ -1038,50 +1073,110 @@
       }
     }
 
-    const sorted = state.enemies.slice().sort((a, b) => (a.flying - b.flying) || (a.y - b.y));
+    // 6. Enemies & Colossal Bosses (enlarged scale + unique Boss Auras!)
+    const sorted = state.enemies.slice().sort((a, b) => (a.flying - b.flying) || (a.boss - b.boss) || (a.y - b.y));
     const walkFrame = Math.floor(state.tick * 6) % 2;
     for (const e of sorted) {
       const sp = MKD.SPRITES[e.type][e.facing][e.freezeTimer > 0 ? 0 : walkFrame];
-      const flyOff = e.flying ? -7 + Math.round(Math.sin(state.tick * 7 + e.dist * 0.1) * 2) : 0;
+      const sc = e.scale || 1;
+      const drawW = Math.round(sp.width * sc);
+      const drawH = Math.round(sp.height * sc);
+      const flyOff = e.flying ? (e.boss ? -11 : -7) + Math.round(Math.sin(state.tick * 7 + e.dist * 0.1) * 2) : (e.boss ? -6 : 0);
 
-      ctx.fillStyle = 'rgba(0,0,0,0.42)';
-      const shW = Math.round(e.size * 0.7);
-      ctx.fillRect(Math.round(e.x - shW / 2), Math.round(e.y + 5), shW, 4);
+      // Unique Colossal Boss Ground Auras!
+      if (e.boss) {
+        const auraR = Math.round(drawW * 0.45 + Math.sin(state.tick * 6) * 3);
+        if (e.type === 'ghidorah') {
+          drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(245,158,11,0.14)', 'rgba(253,224,71,0.55)');
+        } else if (e.type === 'destoroyah') {
+          drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(219,39,119,0.18)', 'rgba(244,63,94,0.65)');
+        } else if (e.type === 'mechagodzilla') {
+          drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(239,68,68,0.12)', 'rgba(239,68,68,0.45)');
+        } else if (e.type === 'gigan') {
+          drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(20,184,166,0.14)', 'rgba(244,63,94,0.5)');
+        }
+      }
 
-      const dx = Math.round(e.x - sp.width / 2);
-      const dy = Math.round(e.y - sp.height / 2 + flyOff);
-      ctx.drawImage(sp, dx, dy);
+      // Ground shadow scaled to enemy size
+      ctx.fillStyle = e.boss ? 'rgba(0,0,0,0.56)' : 'rgba(0,0,0,0.42)';
+      const shW = Math.round(drawW * 0.68);
+      const shH = e.boss ? 7 : 4;
+      ctx.fillRect(Math.round(e.x - shW / 2), Math.round(e.y + 5), shW, shH);
+
+      const dx = Math.round(e.x - drawW / 2);
+      const dy = Math.round(e.y - drawH / 2 + flyOff);
+      ctx.drawImage(sp, dx, dy, drawW, drawH);
 
       // Solid ice block when frozen by Shimo!
       if (e.freezeTimer > 0) {
-        ctx.fillStyle = 'rgba(186,230,253,0.58)';
-        ctx.fillRect(dx, dy, sp.width, sp.height);
+        ctx.fillStyle = 'rgba(186,230,253,0.52)';
+        ctx.fillRect(dx, dy, drawW, drawH);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = 1;
-        ctx.strokeRect(dx + 0.5, dy + 0.5, sp.width - 1, sp.height - 1);
+        ctx.strokeRect(dx + 0.5, dy + 0.5, drawW - 1, drawH - 1);
       } else if (e.slowTimer > 0) {
-        ctx.fillStyle = 'rgba(125,211,252,0.42)';
-        ctx.fillRect(dx + 2, dy + 2, sp.width - 4, sp.height - 4);
+        ctx.fillStyle = 'rgba(125,211,252,0.36)';
+        ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4);
       }
 
       if (e.hitFlash > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.fillRect(dx + 2, dy + 2, sp.width - 4, sp.height - 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.48)';
+        ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4);
       }
 
-      if (e.type === 'ghidorah' && Math.random() < 0.35) {
+      // Extra Boss Live FX (lightning bolts, saw sparks, micro-oxygen glow)
+      if (e.type === 'ghidorah' && Math.random() < 0.55) {
+        ctx.fillStyle = Math.random() > 0.35 ? '#fde047' : '#a855f7';
+        const lx = Math.round(e.x + (Math.random() - 0.5) * drawW);
+        const ly = Math.round(e.y - 10 + (Math.random() - 0.5) * drawH * 0.7);
+        ctx.fillRect(lx, ly, 2, 7);
+        ctx.fillRect(lx + 2, ly + 4, 3, 2);
+      } else if (e.type === 'destoroyah' && Math.random() < 0.5) {
+        ctx.fillStyle = Math.random() > 0.4 ? '#f472b6' : '#fde047';
+        ctx.fillRect(Math.round(e.x + (Math.random() - 0.5) * drawW * 0.8), Math.round(dy + Math.random() * drawH), 2, 2);
+      } else if (e.type === 'gigan' && Math.random() < 0.45) {
         ctx.fillStyle = '#fde047';
-        ctx.fillRect(Math.round(e.x + (Math.random() - 0.5) * 30), Math.round(e.y - 12 + (Math.random() - 0.5) * 22), 2, 5);
+        ctx.fillRect(Math.round(e.x + (e.facing === 'right' ? 4 : -6)), Math.round(e.y - 2 + (Math.random() - 0.5) * 6), 2, 2);
       }
 
-      const barW = e.boss ? 28 : 14;
+      // Health bar (extra wide & bold for colossal bosses!)
+      const barW = e.boss ? Math.max(36, Math.round(drawW * 0.78)) : 14;
+      const barH = e.boss ? 4 : 2;
       const bx = Math.round(e.x - barW / 2);
-      const by = dy - 4;
+      const by = Math.max(2, dy - (e.boss ? 7 : 4));
       ctx.fillStyle = '#090b12';
-      ctx.fillRect(bx - 1, by - 1, barW + 2, 4);
+      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
       const ratio = Math.max(0, e.hp / e.maxHp);
-      ctx.fillStyle = e.boss ? (e.type === 'destoroyah' ? '#f43f5e' : '#f59e0b') : (ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#eab308' : '#ef4444'));
-      ctx.fillRect(bx, by, Math.ceil(barW * ratio), 2);
+      ctx.fillStyle = e.boss ? (e.type === 'destoroyah' ? '#f43f5e' : (e.type === 'gigan' ? '#14b8a6' : '#f59e0b')) : (ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#eab308' : '#ef4444'));
+      ctx.fillRect(bx, by, Math.ceil(barW * ratio), barH);
+    }
+
+    // 6.5 Atmospheric Foreground Weather / Energy Motes (subtle, non-intrusive!)
+    if (state.mapDef.id === 'tokyo') {
+      // Subtle cyberpunk night drizzle streaks
+      ctx.fillStyle = 'rgba(148,163,184,0.16)';
+      for (let i = 0; i < 18; i++) {
+        const rx = ((i * 97 + Math.floor(state.tick * 70)) % MKD.W);
+        const ry = ((i * 53 + Math.floor(state.tick * 150)) % MKD.H);
+        ctx.fillRect(rx, ry, 1, 5);
+      }
+    } else if (state.mapDef.id === 'skull') {
+      // Glowing golden jungle fireflies drifting softly
+      for (let i = 0; i < 12; i++) {
+        const fx = Math.round((i * 43 + Math.sin(state.tick * 1.2 + i) * 18 + MKD.W) % MKD.W);
+        const fy = Math.round((i * 29 + Math.cos(state.tick * 0.9 + i * 2) * 12 + MKD.H) % MKD.H);
+        const alpha = (0.28 + 0.35 * Math.abs(Math.sin(state.tick * 2.5 + i))).toFixed(2);
+        ctx.fillStyle = `rgba(253,224,71,${alpha})`;
+        ctx.fillRect(fx, fy, 2, 2);
+      }
+    } else if (state.mapDef.id === 'hollow') {
+      // Rising anti-gravity Hollow Earth energy motes (cyan & magenta)
+      for (let i = 0; i < 16; i++) {
+        const mx = Math.round((i * 37 + Math.sin(state.tick + i) * 8 + MKD.W) % MKD.W);
+        const my = Math.round((MKD.H - ((i * 41 + state.tick * 24) % MKD.H)));
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(56,189,248,0.45)' : 'rgba(244,114,182,0.45)';
+        ctx.fillRect(mx, my, 2, 2);
+      }
     }
 
     for (const b of state.beams) {

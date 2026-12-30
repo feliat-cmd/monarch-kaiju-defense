@@ -1,6 +1,6 @@
-# MONARCH: Kaiju Defense v2.0.1 (Android — Pixel Art Tower Defense)
+# MONARCH: Kaiju Defense v2.1.0 (Android — Pixel Art Tower Defense)
 
-Jogo Tower Defense em **pixel art** com temática **Godzilla e Monsterverso**, desenvolvido para **Android** (`minSdk 21` / Android 5.0+ até Android 15 / `targetSdk 35`).
+Jogo Tower Defense em **pixel art** com temática **Godzilla e Monsterverso**, mapas ricos com marcos temáticos e chefões colossais detalhados, desenvolvido para **Android** (`minSdk 21` / Android 5.0+ até Android 15 / `targetSdk 35`).
 
 ## Como Instalar o APK no Android / Tablet
 
