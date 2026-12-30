@@ -1,5 +1,9 @@
 /* ==========================================================================
-   MONARCH: KAIJU DEFENSE (v2.0) — Core Game Loop, New Titan Abilities & Dossier
+   MONARCH: KAIJU DEFENSE (v3.0) — Core Engine:
+   - 6 Human Monarch Towers with Dual Lv3A / Lv3B Specialization Branches
+   - 1 Selectable Allied Titan Hero per Battle (Moveable Troop, AI Combat,
+     Takes Horde Damage, Respawn Cooldown, Active Special Ability)
+   - 3-Tab Monarch Bestiary / Dossier
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -47,15 +51,25 @@
     } catch (_) {}
   }
 
+  // Helper: Get current stat object for a tower (level 0, 1, or branch 'a'/'b')
+  function getTowerStats(t) {
+    const def = MKD.TOWERS[t.type];
+    if (t.level === 2 && t.branch && def.branches && def.branches[t.branch]) {
+      return def.branches[t.branch];
+    }
+    return def.levels[Math.min(t.level, def.levels.length - 1)];
+  }
+
   // ==================== GAME STATE ====================
   const state = {
-    screen: 'menu', // 'menu' | 'play' | 'victory' | 'gameover'
+    screen: 'menu',
+    selectedHeroId: 'godzilla',
     mapIndex: 0,
     mapDef: null,
     grid: null,
     mapCanvas: null,
 
-    energy: 185,
+    energy: 190,
     lives: 20,
     maxLives: 20,
     score: 0,
@@ -69,10 +83,14 @@
     argoMode: false,
     argoPlane: null,
 
+    hero: null,
+    heroMoveMode: false,
+    mothraOverclockTimer: 0,
+
     speed: 1,
     paused: false,
     dossierOpen: false,
-    dossierTab: 'enemies', // 'enemies' | 'towers'
+    dossierTab: 'heroes', // 'heroes' | 'towers' | 'enemies'
     wasPausedBeforeDossier: false,
 
     tick: 0,
@@ -108,7 +126,35 @@
     state.bannerTimer = dur || 2.6;
   }
 
-  // ==================== MONARCH DOSSIER / BESTIARY ====================
+  // ==================== HERO CREATION ====================
+  function createHero(heroId, mapDef) {
+    const def = MKD.HEROES[heroId] || MKD.HEROES.godzilla;
+    const sp = mapDef.heroSpawn || mapDef.waypoints[Math.floor(mapDef.waypoints.length / 2)];
+    const x = sp[0] * MKD.TILE + MKD.TILE / 2;
+    const y = sp[1] * MKD.TILE + MKD.TILE / 2;
+    return {
+      id: def.id,
+      def,
+      x,
+      y,
+      rallyX: x,
+      rallyY: y,
+      hp: def.hp,
+      maxHp: def.hp,
+      alive: true,
+      respawnTimer: 0,
+      atkCd: 0,
+      abilityCd: 0, // Starts ready for tactical excitement!
+      fireAnim: 0,
+      hitFlash: 0,
+      outOfCombatTimer: 0,
+      facing: 'left',
+      moving: false,
+      inCombat: false,
+    };
+  }
+
+  // ==================== 3-TAB MONARCH DOSSIER / BESTIARY ====================
   function openDossier(defaultTab) {
     if (defaultTab) state.dossierTab = defaultTab;
     state.dossierOpen = true;
@@ -130,18 +176,91 @@
   }
 
   function renderDossier() {
-    const isEnemies = state.dossierTab === 'enemies';
-    $('tab-enemies').classList.toggle('active', isEnemies);
-    $('tab-towers').classList.toggle('active', !isEnemies);
+    $('tab-heroes').classList.toggle('active', state.dossierTab === 'heroes');
+    $('tab-towers').classList.toggle('active', state.dossierTab === 'towers');
+    $('tab-enemies').classList.toggle('active', state.dossierTab === 'enemies');
 
     const list = $('dossier-grid');
     list.innerHTML = '';
 
     const totalKills = Object.values(state.progress.kills || {}).reduce((a, b) => a + b, 0);
     const seenTypes = Object.keys(state.progress.kills || {}).filter((k) => state.progress.kills[k] > 0).length;
-    $('dossier-summary').textContent = `ARQUIVO MONARCH • ${MKD.TOWER_ORDER.length} DEFESAS • ${MKD.ENEMY_ORDER.length} KAIJUS • ABATES REGISTRADOS: ${totalKills} (${seenTypes}/${MKD.ENEMY_ORDER.length} ESPÉCIES)`;
+    $('dossier-summary').textContent = `ARQUIVO MONARCH v3.0 • 4 TITÃS HERÓIS • 6 TORRES (12 EVOLUÇÕES) • 11 KAIJUS • ABATES: ${totalKills} (${seenTypes}/${MKD.ENEMY_ORDER.length})`;
 
-    if (isEnemies) {
+    if (state.dossierTab === 'heroes') {
+      for (const id of MKD.HERO_ORDER) {
+        const h = MKD.HEROES[id];
+        const card = document.createElement('div');
+        card.className = 'dossier-card hero-card';
+
+        const pw = document.createElement('div');
+        pw.className = 'dossier-portrait hero-portrait';
+        pw.style.borderColor = h.color;
+        const sp = MKD.SPRITES[h.spriteKey].right[0];
+        const cv = document.createElement('canvas');
+        cv.width = sp.width; cv.height = sp.height; cv.className = 'dossier-sprite';
+        const sctx = cv.getContext('2d'); sctx.imageSmoothingEnabled = false; sctx.drawImage(sp, 0, 0);
+        pw.appendChild(cv);
+
+        const body = document.createElement('div');
+        body.className = 'dossier-body';
+        body.innerHTML = `
+          <div class="dossier-top">
+            <span class="dossier-name">${h.name} — ${h.title}</span>
+            <span class="dossier-badge" style="color:${h.color};border-color:${h.color}">TITÃ HERÓI</span>
+          </div>
+          <div class="dossier-code">${h.code} • RENASCIMENTO: ${h.respawnCd}s</div>
+          <div class="dossier-stats">
+            <span>HP ${h.hp}</span>
+            <span>ATK ${h.dmg}</span>
+            <span>VEL ${h.speed}</span>
+            <span>${h.flying ? 'VOADOR' : 'LINHA DE FRENTE'}</span>
+          </div>
+          <div class="dossier-weak"><strong>Especial (${h.abilityCd}s): ${h.abilityName}</strong> — ${h.abilityDesc}</div>
+          <p class="dossier-lore">${h.lore}</p>
+        `;
+        card.appendChild(pw); card.appendChild(body);
+        list.appendChild(card);
+      }
+    } else if (state.dossierTab === 'towers') {
+      for (const id of MKD.TOWER_ORDER) {
+        const def = MKD.TOWERS[id];
+        const d = def.dossier;
+        const lv1 = def.levels[0];
+
+        const card = document.createElement('div');
+        card.className = 'dossier-card';
+
+        const pw = document.createElement('div');
+        pw.className = 'dossier-portrait';
+        pw.style.borderColor = def.color;
+        const sp = MKD.SPRITES[id][0];
+        const cv = document.createElement('canvas');
+        cv.width = sp.width; cv.height = sp.height; cv.className = 'dossier-sprite';
+        const sctx = cv.getContext('2d'); sctx.imageSmoothingEnabled = false; sctx.drawImage(sp, 0, 0);
+        pw.appendChild(cv);
+
+        const body = document.createElement('div');
+        body.className = 'dossier-body';
+        body.innerHTML = `
+          <div class="dossier-top">
+            <span class="dossier-name">${def.name}</span>
+            <span class="dossier-badge" style="color:${def.color};border-color:${def.color}">${def.cost}⚡</span>
+          </div>
+          <div class="dossier-code">${d.code} • ${d.role}</div>
+          <div class="dossier-stats">
+            <span>DANO BASE ${lv1.dmg}</span>
+            <span>ALC ${lv1.range}</span>
+            <span>${def.canAir ? 'TERRA+AR' : 'TERRA'}</span>
+          </div>
+          <div class="dossier-traits"><strong>Nv.3A —</strong> ${d.branchA}</div>
+          <div class="dossier-weak"><strong>Nv.3B —</strong> ${d.branchB}</div>
+          <p class="dossier-lore">${d.lore}</p>
+        `;
+        card.appendChild(pw); card.appendChild(body);
+        list.appendChild(card);
+      }
+    } else {
       for (const id of MKD.ENEMY_ORDER) {
         const def = MKD.ENEMIES[id];
         const d = def.dossier;
@@ -150,19 +269,14 @@
         const card = document.createElement('div');
         card.className = 'dossier-card' + (def.boss ? ' boss-card' : '');
 
-        const portraitWrap = document.createElement('div');
-        portraitWrap.className = 'dossier-portrait';
-        portraitWrap.style.borderColor = d.color;
-
+        const pw = document.createElement('div');
+        pw.className = 'dossier-portrait';
+        pw.style.borderColor = d.color;
         const sp = MKD.SPRITES[id].right[0];
         const cv = document.createElement('canvas');
-        cv.width = sp.width;
-        cv.height = sp.height;
-        cv.className = 'dossier-sprite';
-        const sctx = cv.getContext('2d');
-        sctx.imageSmoothingEnabled = false;
-        sctx.drawImage(sp, 0, 0);
-        portraitWrap.appendChild(cv);
+        cv.width = sp.width; cv.height = sp.height; cv.className = 'dossier-sprite';
+        const sctx = cv.getContext('2d'); sctx.imageSmoothingEnabled = false; sctx.drawImage(sp, 0, 0);
+        pw.appendChild(cv);
 
         const body = document.createElement('div');
         body.className = 'dossier-body';
@@ -175,6 +289,7 @@
           <div class="dossier-stats">
             <span>HP ${def.hp}</span>
             <span>VEL ${def.speed}</span>
+            <span>ATK ${def.heroDmg}</span>
             <span>+${def.reward}⚡</span>
             ${def.armor ? `<span>ARM ${Math.round(def.armor * 100)}%</span>` : ''}
             ${def.flying ? '<span>VOADOR</span>' : '<span>TERRESTRE</span>'}
@@ -183,83 +298,70 @@
           <div class="dossier-weak"><strong>Fraqueza:</strong> ${d.weakness}</div>
           <p class="dossier-lore">${d.lore}</p>
         `;
-
-        card.appendChild(portraitWrap);
-        card.appendChild(body);
-        list.appendChild(card);
-      }
-    } else {
-      for (const id of MKD.TOWER_ORDER) {
-        const def = MKD.TOWERS[id];
-        const d = def.dossier;
-        const lv1 = def.levels[0];
-        const lv3 = def.levels[2];
-
-        const card = document.createElement('div');
-        card.className = 'dossier-card';
-
-        const portraitWrap = document.createElement('div');
-        portraitWrap.className = 'dossier-portrait';
-        portraitWrap.style.borderColor = def.color;
-
-        const sp = MKD.SPRITES[id][0];
-        const cv = document.createElement('canvas');
-        cv.width = sp.width;
-        cv.height = sp.height;
-        cv.className = 'dossier-sprite';
-        const sctx = cv.getContext('2d');
-        sctx.imageSmoothingEnabled = false;
-        sctx.drawImage(sp, 0, 0);
-        portraitWrap.appendChild(cv);
-
-        const body = document.createElement('div');
-        body.className = 'dossier-body';
-        body.innerHTML = `
-          <div class="dossier-top">
-            <span class="dossier-name">${def.name}</span>
-            <span class="dossier-badge" style="color:${def.color};border-color:${def.color}">${def.cost}⚡</span>
-          </div>
-          <div class="dossier-code">${d.code} • ${d.role}</div>
-          <div class="dossier-stats">
-            <span>DANO ${lv1.dmg}→${lv3.dmg}</span>
-            <span>ALC ${lv1.range}→${lv3.range}</span>
-            <span>${def.canAir ? 'TERRA+AR' : 'TERRA'}</span>
-          </div>
-          <div class="dossier-traits"><strong>Evolução Máx:</strong> ${d.evoNote}</div>
-          <p class="dossier-lore">${d.lore}</p>
-        `;
-
-        card.appendChild(portraitWrap);
-        card.appendChild(body);
+        card.appendChild(pw); card.appendChild(body);
         list.appendChild(card);
       }
     }
   }
 
-  // ==================== HUD & INSPECTOR ====================
+  // ==================== HUD & DUAL-BRANCH INSPECTOR ====================
   function updateHUD() {
     if (state.screen !== 'play') return;
     $('hud-energy').textContent = Math.floor(state.energy);
     $('hud-lives').textContent = state.lives;
-    const waveLabel = state.endless
-      ? `∞ ${state.wave}`
-      : `${Math.max(1, state.wave)}/${MKD.WAVES.length}`;
-    $('hud-wave').textContent = waveLabel;
+    $('hud-wave').textContent = state.endless ? `∞ ${state.wave}` : `${Math.max(1, state.wave)}/${MKD.WAVES.length}`;
     $('hud-score').textContent = state.score;
 
+    // Hero HUD Controls
+    const h = state.hero;
+    if (h) {
+      const moveBtn = $('btn-hero-move');
+      const skillBtn = $('btn-hero-skill');
+      const hpBar = $('hero-hp-fill');
+      const hpTxt = $('hero-hp-text');
+
+      if (!h.alive) {
+        const cd = Math.ceil(h.respawnTimer);
+        hpBar.style.width = '0%';
+        hpTxt.textContent = `☠ ${cd}s`;
+        moveBtn.disabled = false;
+        moveBtn.classList.toggle('armed', state.heroMoveMode);
+        skillBtn.disabled = true;
+        skillBtn.classList.remove('ready');
+        skillBtn.textContent = `☠ ${cd}s`;
+      } else {
+        const pct = Math.max(0, Math.round((h.hp / h.maxHp) * 100));
+        hpBar.style.width = `${pct}%`;
+        hpTxt.textContent = `${Math.ceil(h.hp)}/${h.maxHp}`;
+        moveBtn.disabled = false;
+        moveBtn.classList.toggle('armed', state.heroMoveMode);
+        if (h.abilityCd <= 0) {
+          skillBtn.disabled = false;
+          skillBtn.classList.add('ready');
+          skillBtn.textContent = `★ ${h.def.abilityName}`;
+        } else {
+          skillBtn.disabled = true;
+          skillBtn.classList.remove('ready');
+          skillBtn.textContent = `⏳ ${Math.ceil(h.abilityCd)}s`;
+        }
+      }
+    }
+
+    // USS Argo button
     const argoBtn = $('btn-argo');
-    const pct = Math.min(100, Math.floor(state.argoCharge));
-    $('argo-pct').textContent = state.argoMode ? 'TOQUE MAPA!' : `${pct}%`;
-    argoBtn.disabled = pct < 100 && !state.argoMode;
-    argoBtn.classList.toggle('ready', pct >= 100);
+    const apct = Math.min(100, Math.floor(state.argoCharge));
+    $('argo-pct').textContent = state.argoMode ? 'TOQUE!' : `${apct}%`;
+    argoBtn.disabled = apct < 100 && !state.argoMode;
+    argoBtn.classList.toggle('ready', apct >= 100);
     argoBtn.classList.toggle('armed', state.argoMode);
 
+    // Wave button
     const waveBtn = $('btn-wave');
     if (!state.waveActive) {
-      waveBtn.textContent = state.wave === 0 ? '▶ INICIAR ONDA 1' : `▶ ONDA ${state.wave + 1}`;
+      waveBtn.textContent = state.wave === 0 ? '▶ ONDA 1' : `▶ ONDA ${state.wave + 1}`;
       waveBtn.classList.add('pulse');
     } else {
-      waveBtn.textContent = `ONDA ${state.wave} ATIVA`;
+      waveBtn.textContent = `ONDA ${state.wave}`;
       waveBtn.classList.remove('pulse');
     }
 
@@ -267,7 +369,7 @@
       const btn = $(`build-${id}`);
       if (!btn) continue;
       const def = MKD.TOWERS[id];
-      btn.classList.toggle('active', state.selectedBuild === id && !state.argoMode);
+      btn.classList.toggle('active', state.selectedBuild === id && !state.argoMode && !state.heroMoveMode);
       btn.classList.toggle('poor', state.energy < def.cost);
     }
 
@@ -293,25 +395,47 @@
     }
     panel.classList.remove('hidden');
     const def = MKD.TOWERS[t.type];
-    const lvl = def.levels[t.level];
-    const next = def.levels[t.level + 1];
-    $('insp-name').textContent = `${lvl.title} (Nv.${t.level + 1})`;
-    $('insp-stats').textContent = `DANO ${Math.round(lvl.dmg)} • ALC ${lvl.range} • ${def.canAir ? 'TERRA+AR' : 'TERRA'}${t.buffed ? ' • ⚡MOTHRA' : ''}`;
+    const st = getTowerStats(t);
+    const effRange = Math.round(st.range + (t.rangeBonus || 0));
 
-    const upBtn = $('btn-upgrade');
-    if (next) {
-      upBtn.disabled = state.energy < lvl.upgradeCost;
-      upBtn.textContent = `▲ EVOLUIR (${lvl.upgradeCost}⚡)`;
+    $('insp-name').textContent = `${st.title} (Nv.${t.level + 1}${t.branch ? t.branch.toUpperCase() : ''})`;
+    $('insp-stats').textContent = `DANO ${Math.round(st.dmg)} • ALC ${effRange} • ${def.canAir ? 'TERRA+AR' : 'TERRA'}${t.buffed ? ' • ⚡RADAR' : ''}${state.mothraOverclockTimer > 0 ? ' • ✨MOTHRA' : ''}`;
+
+    const upSingle = $('btn-upgrade');
+    const branchWrap = $('branch-choices');
+
+    if (t.level === 0) {
+      // Lv1 -> Lv2 single upgrade
+      upSingle.classList.remove('hidden');
+      branchWrap.classList.add('hidden');
+      const cost = def.levels[0].upgradeCost;
+      upSingle.disabled = state.energy < cost;
+      upSingle.textContent = `▲ EVOLUIR NV.2 (${cost}⚡)`;
+    } else if (t.level === 1) {
+      // Lv2 -> Lv3 DUAL SPECIALIZATION CHOICE!
+      upSingle.classList.add('hidden');
+      branchWrap.classList.remove('hidden');
+      const ba = def.branches.a;
+      const bb = def.branches.b;
+      const btnA = $('btn-branch-a');
+      const btnB = $('btn-branch-b');
+      btnA.disabled = state.energy < ba.cost;
+      btnB.disabled = state.energy < bb.cost;
+      btnA.innerHTML = `<span class="br-title">★ ${ba.short} (${ba.cost}⚡)</span><span class="br-desc">${ba.desc}</span>`;
+      btnB.innerHTML = `<span class="br-title">★ ${bb.short} (${bb.cost}⚡)</span><span class="br-desc">${bb.desc}</span>`;
     } else {
-      upBtn.disabled = true;
-      upBtn.textContent = '★ NÍVEL MÁXIMO';
+      // Max Level (Lv3A or Lv3B)
+      upSingle.classList.remove('hidden');
+      branchWrap.classList.add('hidden');
+      upSingle.disabled = true;
+      upSingle.textContent = '★ ESPECIALIZAÇÃO MÁXIMA';
     }
 
     const sellVal = Math.floor(t.totalSpent * 0.7);
     $('btn-sell').textContent = `VENDER (+${sellVal}⚡)`;
     const modes = { first: '1º', strong: 'FORTE', near: 'PERTO' };
     $('btn-target').textContent = `ALVO: ${modes[t.targetMode]}`;
-    $('build-tip').textContent = `Inspecionando ${def.name} — ${def.desc}`;
+    $('build-tip').textContent = `Inspecionando ${st.title} — ${t.level === 1 ? 'Escolha sua especialização final (3A ou 3B)!' : def.desc}`;
   }
 
   // ==================== START / RESET MAP ====================
@@ -330,9 +454,14 @@
     state.waveActive = false;
     state.spawnQueue = [];
     state.spawnTimer = 0;
+
     state.argoCharge = 100;
     state.argoMode = false;
     state.argoPlane = null;
+    state.heroMoveMode = false;
+    state.mothraOverclockTimer = 0;
+    state.hero = createHero(state.selectedHeroId, state.mapDef);
+
     state.speed = 1;
     state.paused = false;
     state.dossierOpen = false;
@@ -349,6 +478,17 @@
     state.selectedTower = null;
     state.screen = 'play';
 
+    // Render Hero mini-icon in HUD
+    const hIcon = $('hero-hud-icon');
+    if (hIcon && state.hero) {
+      const sp = MKD.SPRITES[state.hero.def.spriteKey].right[0];
+      hIcon.width = sp.width; hIcon.height = sp.height;
+      const hctx = hIcon.getContext('2d');
+      hctx.imageSmoothingEnabled = false;
+      hctx.clearRect(0, 0, hIcon.width, hIcon.height);
+      hctx.drawImage(sp, 0, 0);
+    }
+
     $('menu-overlay').classList.add('hidden');
     $('result-overlay').classList.add('hidden');
     $('pause-overlay').classList.add('hidden');
@@ -356,8 +496,8 @@
     $('game-shell').classList.remove('hidden');
     $('btn-speed').textContent = '1x';
 
-    showBanner(state.mapDef.name.toUpperCase(), 'Posicione defesas e inicie a Onda 1!', 3.0);
-    MKD.Audio.play('place');
+    showBanner(`${state.mapDef.name.toUpperCase()}`, `Herói: ${state.hero.def.name}! Construa torres e mova seu Titã!`, 3.2);
+    MKD.Audio.play('hero_up');
     updateHUD();
   }
 
@@ -370,6 +510,7 @@
     $('pause-overlay').classList.add('hidden');
     $('dossier-overlay').classList.add('hidden');
     $('menu-overlay').classList.remove('hidden');
+    renderHeroSelector();
     renderMenuCards();
   }
 
@@ -401,13 +542,8 @@
       const extra = state.wave - MKD.WAVES.length;
       hpMult *= Math.pow(1.2, extra);
       const pool = ['skullcrawler', 'warbat', 'muto_male', 'muto_female', 'rodan', 'skar_king', 'destoroyah_agg'];
-      const count = 14 + extra * 3;
-      for (let i = 0; i < count; i++) {
-        state.spawnQueue.push({
-          type: pool[(i + state.wave) % pool.length],
-          gap: Math.max(0.25, 0.68 - extra * 0.04),
-          hpMult,
-        });
+      for (let i = 0; i < 14 + extra * 3; i++) {
+        state.spawnQueue.push({ type: pool[(i + state.wave) % pool.length], gap: Math.max(0.25, 0.68 - extra * 0.04), hpMult });
       }
       if (state.wave % 2 === 0) {
         const bossPool = ['gigan', 'mechagodzilla', 'ghidorah', 'destoroyah'];
@@ -441,6 +577,8 @@
       speed: def.speed,
       reward: def.reward,
       damage: def.damage,
+      heroDmg: Math.round((def.heroDmg || 16) * (0.9 + hpMult * 0.12)),
+      heroAtkCd: 0.6,
       flying: !!def.flying,
       boss: !!def.boss,
       armor: def.armor || 0,
@@ -457,18 +595,21 @@
       slowFactor: 1,
       slowTimer: 0,
       freezeTimer: 0,
+      stunTimer: 0,
+      vulnMult: 1,
+      vulnTimer: 0,
+      antiRegenTimer: 0,
       hitFlash: 0,
       facing: 'right',
       dead: false,
     });
   }
 
-  // ==================== PLACE / UPGRADE / SELL TOWERS ====================
+  // ==================== CANVAS TAP: HERO RALLY, ARGO, TOWERS ====================
   function canPlace(c, r) {
     if (c < 0 || c >= MKD.COLS || r < 0 || r >= MKD.ROWS) return false;
     if (state.grid[r][c] !== 0) return false;
-    if (state.towers.some((t) => t.c === c && t.r === r)) return false;
-    return true;
+    return !state.towers.some((t) => t.c === c && t.r === r);
   }
 
   function handleCanvasTap(px, py) {
@@ -478,11 +619,36 @@
     const r = Math.floor(py / T);
     if (c < 0 || c >= MKD.COLS || r < 0 || r >= MKD.ROWS) return;
 
+    // 1. USS Argo orbital air strike targeting
     if (state.argoMode) {
       triggerArgoStrike(px, py);
       return;
     }
 
+    // 2. Hero Titan Rally Point placement!
+    if (state.heroMoveMode && state.hero) {
+      state.hero.rallyX = Math.max(14, Math.min(MKD.W - 14, px));
+      state.hero.rallyY = Math.max(14, Math.min(MKD.H - 14, py));
+      state.heroMoveMode = false;
+      spawnBurst(state.hero.rallyX, state.hero.rallyY, state.hero.def.color, 10);
+      addFloat(state.hero.rallyX, state.hero.rallyY - 10, `⚑ ${state.hero.def.name.toUpperCase()}`, state.hero.def.color);
+      MKD.Audio.play('place');
+      haptic(20);
+      updateHUD();
+      return;
+    }
+
+    // 3. Tap directly on Hero Titan -> quick-arm Move Hero mode!
+    if (state.hero && state.hero.alive && Math.hypot(px - state.hero.x, py - state.hero.y) <= 20) {
+      state.heroMoveMode = true;
+      state.selectedTower = null;
+      $('build-tip').textContent = `Toque no mapa para enviar ${state.hero.def.name} para a nova posição!`;
+      MKD.Audio.play('place');
+      updateHUD();
+      return;
+    }
+
+    // 4. Tap an existing tower -> inspect/upgrade
     const existing = state.towers.find((t) => t.c === c && t.r === r);
     if (existing) {
       state.selectedTower = existing;
@@ -491,22 +657,24 @@
       return;
     }
 
+    // 5. Place new human Monarch tower
     if (state.selectedBuild && canPlace(c, r)) {
       const def = MKD.TOWERS[state.selectedBuild];
       if (state.energy >= def.cost) {
         state.energy -= def.cost;
         const tower = {
           type: def.id,
-          c,
-          r,
+          c, r,
           x: c * T + T / 2,
           y: r * T + T / 2,
           level: 0,
+          branch: null, // 'a' | 'b' at level 2
           cd: 0,
           fireAnim: 0,
           stunTimer: 0,
           buffed: false,
           buffMult: 1,
+          rangeBonus: 0,
           targetMode: 'first',
           totalSpent: def.cost,
           facing: 'right',
@@ -532,34 +700,54 @@
     for (const t of state.towers) {
       t.buffed = false;
       t.buffMult = 1;
+      t.rangeBonus = 0;
     }
-    for (const m of state.towers) {
-      if (m.type !== 'mothra') continue;
-      const lvl = MKD.TOWERS.mothra.levels[m.level];
+    for (const rad of state.towers) {
+      if (rad.type !== 'radar') continue;
+      const st = getTowerStats(rad);
       for (const other of state.towers) {
-        if (other === m) continue;
-        if (Math.hypot(other.x - m.x, other.y - m.y) <= lvl.buffRange) {
+        if (other === rad) continue;
+        if (Math.hypot(other.x - rad.x, other.y - rad.y) <= (st.buffRange || 64)) {
           other.buffed = true;
-          other.buffMult = Math.max(other.buffMult, lvl.buffMult);
+          other.buffMult = Math.max(other.buffMult, st.buffMult || 1.2);
+          other.rangeBonus = Math.max(other.rangeBonus, st.rangeBonus || 0);
         }
       }
     }
   }
 
-  function upgradeSelected() {
+  function upgradeLv2() {
     const t = state.selectedTower;
-    if (!t) return;
+    if (!t || t.level !== 0) return;
     const def = MKD.TOWERS[t.type];
-    const cur = def.levels[t.level];
-    if (!def.levels[t.level + 1] || state.energy < cur.upgradeCost) return;
-    state.energy -= cur.upgradeCost;
-    t.totalSpent += cur.upgradeCost;
-    t.level++;
-    const color = t.type === 'godzilla' && t.level === 2 ? '#f472b6' : (t.type === 'shimo' && t.level === 2 ? '#e0f2fe' : '#fde047');
-    spawnBurst(t.x, t.y, color, 18);
-    addFloat(t.x, t.y - 10, t.level === 2 ? 'EVOLUÍDO!' : `NV.${t.level + 1}!`, color);
+    const cost = def.levels[0].upgradeCost;
+    if (state.energy < cost) return;
+    state.energy -= cost;
+    t.totalSpent += cost;
+    t.level = 1;
+    spawnBurst(t.x, t.y, '#fde047', 16);
+    addFloat(t.x, t.y - 10, 'NV.2!', '#fde047');
     MKD.Audio.play('upgrade');
-    haptic(40);
+    haptic(35);
+    recomputeBuffs();
+    updateHUD();
+  }
+
+  function upgradeBranch(branchKey) {
+    const t = state.selectedTower;
+    if (!t || t.level !== 1) return;
+    const def = MKD.TOWERS[t.type];
+    const br = def.branches && def.branches[branchKey];
+    if (!br || state.energy < br.cost) return;
+    state.energy -= br.cost;
+    t.totalSpent += br.cost;
+    t.level = 2;
+    t.branch = branchKey;
+    const col = branchKey === 'a' ? '#38bdf8' : '#f472b6';
+    spawnBurst(t.x, t.y, col, 22);
+    addFloat(t.x, t.y - 10, `${br.short}!`, col);
+    MKD.Audio.play('upgrade');
+    haptic(50);
     recomputeBuffs();
     updateHUD();
   }
@@ -586,16 +774,95 @@
     updateHUD();
   }
 
+  // ==================== HERO SPECIAL ACTIVE ABILITIES ====================
+  function triggerHeroAbility() {
+    const h = state.hero;
+    if (!h || !h.alive || h.abilityCd > 0 || state.screen !== 'play' || state.paused) return;
+    h.abilityCd = h.def.abilityCd;
+    h.fireAnim = 1.2;
+
+    // Pick best enemy near hero (or anywhere on map if none close)
+    let target = null, bestD = Infinity;
+    for (const e of state.enemies) {
+      if (e.dead) continue;
+      const d = Math.hypot(e.x - h.x, e.y - h.y);
+      if (d < bestD) { bestD = d; target = e; }
+    }
+
+    if (h.id === 'godzilla') {
+      // SOPRO ATÔMICO TERMONUCLEAR — giant piercing atomic beam!
+      const ang = target ? Math.atan2(target.y - h.y, target.x - h.x) : (h.facing === 'right' ? 0 : Math.PI);
+      h.facing = Math.cos(ang) >= 0 ? 'right' : 'left';
+      const len = 175;
+      const ex = h.x + Math.cos(ang) * len;
+      const ey = h.y + Math.sin(ang) * len;
+      state.beams.push({ kind: 'atomic', x1: h.x, y1: h.y - 4, x2: ex, y2: ey, color: '#38bdf8', width: 9, life: 0.55, maxLife: 0.55 });
+      for (const e of state.enemies) {
+        if (!e.dead && pointToSegmentDist(e.x, e.y, h.x, h.y, ex, ey) <= 22) {
+          damageEnemy(e, 260 + state.wave * 24, { armorPierce: true });
+          spawnBurst(e.x, e.y, '#38bdf8', 10);
+        }
+      }
+      state.shake = 12;
+      haptic(100);
+      MKD.Audio.play('atomic');
+      showBanner('GODZILLA: SOPRO ATÔMICO!', 'Feixe termonuclear perfurante!', 1.8);
+    } else if (h.id === 'kong') {
+      // IMPACTO SÍSMICO DO MACHADO — leaps onto target & stuns AoE!
+      if (target && bestD <= 145) {
+        h.x = target.x;
+        h.y = target.y;
+      }
+      state.beams.push({ kind: 'nova', x: h.x, y: h.y, r: 68, color: '#f59e0b', life: 0.45, maxLife: 0.45 });
+      state.beams.push({ kind: 'nova', x: h.x, y: h.y, r: 44, color: '#38bdf8', life: 0.35, maxLife: 0.35 });
+      spawnBurst(h.x, h.y, '#fde047', 28);
+      for (const e of state.enemies) {
+        if (!e.dead && Math.hypot(e.x - h.x, e.y - h.y) <= 70) {
+          damageEnemy(e, 220 + state.wave * 20, { stunDur: e.boss ? 1.1 : 2.5 });
+        }
+      }
+      state.shake = 13;
+      haptic(100);
+      MKD.Audio.play('kong');
+      showBanner('KONG: IMPACTO SÍSMICO!', 'Onda de choque + Atordoamento!', 1.8);
+    } else if (h.id === 'shimo') {
+      // ERA GLACIAL — massive freezing frostbite nova!
+      state.beams.push({ kind: 'nova', x: h.x, y: h.y, r: 90, color: '#a5f3fc', life: 0.55, maxLife: 0.55 });
+      spawnBurst(h.x, h.y, '#e0f2fe', 32);
+      for (const e of state.enemies) {
+        if (!e.dead && Math.hypot(e.x - h.x, e.y - h.y) <= 92) {
+          damageEnemy(e, 155 + state.wave * 15, { slow: 0.7, slowDur: 4.5, freezeDur: e.boss ? 1.3 : 3.2 });
+        }
+      }
+      state.shake = 8;
+      haptic(80);
+      MKD.Audio.play('shimo');
+      showBanner('SHIMO: ERA GLACIAL!', 'Todos os Kaijus congelados!', 1.8);
+    } else if (h.id === 'mothra') {
+      // LUZ DIVINA — heals Mothra, damages AoE, overclocks all human towers!
+      const heal = Math.round(h.maxHp * 0.4);
+      h.hp = Math.min(h.maxHp, h.hp + heal);
+      state.mothraOverclockTimer = 6.5;
+      state.beams.push({ kind: 'nova', x: h.x, y: h.y, r: 94, color: '#fde047', life: 0.55, maxLife: 0.55 });
+      spawnBurst(h.x, h.y, '#fde047', 28);
+      addFloat(h.x, h.y - 16, `+${heal} HP`, '#4ade80');
+      for (const e of state.enemies) {
+        if (!e.dead && Math.hypot(e.x - h.x, e.y - h.y) <= 96) {
+          damageEnemy(e, 165 + state.wave * 16, { airBonus: 1.8 });
+        }
+      }
+      haptic(70);
+      MKD.Audio.play('mothra');
+      showBanner('MOTHRA: LUZ DIVINA!', 'Cura + Sobrecarga nas Torres (+55% vel)!', 2.0);
+    }
+    updateHUD();
+  }
+
   // ==================== SPECIAL: USS ARGO AIR STRIKE ====================
   function triggerArgoStrike(tx, ty) {
     state.argoMode = false;
     state.argoCharge = 0;
-    state.argoPlane = {
-      x: -40,
-      y: Math.max(24, Math.min(MKD.H - 24, ty)),
-      targetX: tx,
-      dropped: false,
-    };
+    state.argoPlane = { x: -40, y: Math.max(24, Math.min(MKD.H - 24, ty)), targetX: tx, dropped: false };
     MKD.Audio.play('argo');
     haptic(80);
     showBanner('USS ARGO EM ROTA!', 'Ataque Termonuclear ORCA!', 1.8);
@@ -604,37 +871,40 @@
 
   function spawnBurst(x, y, color, count) {
     for (let i = 0; i < count; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 18 + Math.random() * 56;
-      state.particles.push({
-        x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
-        life: 0.25 + Math.random() * 0.35, maxLife: 0.6, color, size: Math.random() > 0.5 ? 3 : 2,
-      });
+      const a = Math.random() * Math.PI * 2, sp = 18 + Math.random() * 56;
+      state.particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.25 + Math.random() * 0.35, maxLife: 0.6, color, size: Math.random() > 0.5 ? 3 : 2 });
     }
   }
-
-  function addFloat(x, y, text, color) {
-    state.floats.push({ x, y, text, color: color || '#ffffff', life: 0.9 });
-  }
+  function addFloat(x, y, text, color) { state.floats.push({ x, y, text, color: color || '#ffffff', life: 0.9 }); }
 
   // ==================== DAMAGE & DEATH ====================
   function damageEnemy(e, rawDmg, opts) {
     if (e.dead) return;
-    let dmg = rawDmg * (1 - (e.armor || 0));
+    const arm = (opts && opts.armorPierce) ? 0 : (e.armor || 0);
+    let dmg = rawDmg * (1 - arm) * (e.vulnMult || 1);
     if (opts && opts.airBonus && e.flying) dmg *= opts.airBonus;
     e.hp -= dmg;
     e.hitFlash = 0.1;
 
     if (opts && opts.freezeDur) {
-      e.freezeTimer = Math.max(e.freezeTimer, e.boss ? opts.freezeDur * 0.35 : opts.freezeDur);
+      e.freezeTimer = Math.max(e.freezeTimer, e.boss ? opts.freezeDur * 0.45 : opts.freezeDur);
+    }
+    if (opts && opts.stunDur) {
+      e.stunTimer = Math.max(e.stunTimer, opts.stunDur);
     }
     if (opts && opts.slow) {
       const mult = e.boss ? 0.45 : 1;
       e.slowFactor = Math.min(e.slowFactor, 1 - opts.slow * mult);
       e.slowTimer = Math.max(e.slowTimer, (opts.slowDur || 2.0) * (e.boss ? 0.65 : 1));
     }
+    if (opts && opts.vuln) {
+      e.vulnMult = Math.max(e.vulnMult, 1 + opts.vuln);
+      e.vulnTimer = Math.max(e.vulnTimer, opts.vulnDur || 3.5);
+    }
+    if (opts && opts.antiRegenDur) {
+      e.antiRegenTimer = Math.max(e.antiRegenTimer, opts.antiRegenDur);
+    }
 
-    // Destoroyah splits into Aggregate swarmers at 50% HP!
     if (e.splitOnHalf && !e.hasSplit && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
       e.hasSplit = true;
       showBanner('DIVISÃO MICRO-OXIGÊNIO!', 'Destoroyah liberou Agregados!', 2.2);
@@ -642,12 +912,7 @@
       MKD.Audio.play('destoroyah');
       state.shake = 10;
       for (let i = 0; i < 3; i++) {
-        spawnEnemy('destoroyah_agg', e.hpMult, {
-          x: e.x + (i - 1) * 10,
-          y: e.y + (i - 1) * 6,
-          wpIndex: e.wpIndex,
-          dist: e.dist,
-        });
+        spawnEnemy('destoroyah_agg', e.hpMult, { x: e.x + (i - 1) * 10, y: e.y + (i - 1) * 6, wpIndex: e.wpIndex, dist: e.dist });
       }
     }
 
@@ -655,19 +920,37 @@
       e.dead = true;
       state.energy += e.reward;
       state.score += e.reward * 10;
-      state.argoCharge = Math.min(100, state.argoCharge + (e.boss ? 40 : 4.5));
+      state.argoCharge = Math.min(100, state.argoCharge + (e.boss ? 35 : 4.2));
       state.progress.kills[e.type] = (state.progress.kills[e.type] || 0) + 1;
       saveProgress(state.progress);
 
       spawnBurst(e.x, e.y, e.boss ? '#fde047' : '#f97316', e.boss ? 34 : 12);
       addFloat(e.x, e.y - 8, `+${e.reward}⚡`, '#fde047');
       MKD.Audio.play(e.boss ? 'argo' : 'kill');
-      if (e.boss) {
-        state.shake = 12;
-        haptic(140);
-      }
+      if (e.boss) { state.shake = 12; haptic(140); }
       updateHUD();
     }
+  }
+
+  function damageHero(amount) {
+    const h = state.hero;
+    if (!h || !h.alive) return;
+    h.hp -= amount;
+    h.hitFlash = 0.14;
+    h.outOfCombatTimer = 0;
+    spawnBurst(h.x, h.y, '#ef4444', 4);
+    if (h.hp <= 0) {
+      h.hp = 0;
+      h.alive = false;
+      h.respawnTimer = h.def.respawnCd;
+      state.shake = 10;
+      haptic(110);
+      MKD.Audio.play('hero_down');
+      spawnBurst(h.x, h.y, h.def.color, 26);
+      showBanner(`${h.def.name.toUpperCase()} ABATIDO!`, `Renascendo em ${h.def.respawnCd}s...`, 2.6);
+      addFloat(h.x, h.y - 12, `RENASCE EM ${h.def.respawnCd}s`, '#f87171');
+    }
+    updateHUD();
   }
 
   // ==================== UPDATE SIMULATION ====================
@@ -678,7 +961,9 @@
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 28);
     if (state.empFlash > 0) state.empFlash = Math.max(0, state.empFlash - dt * 2);
     if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dt);
+    if (state.mothraOverclockTimer > 0) state.mothraOverclockTimer = Math.max(0, state.mothraOverclockTimer - dt);
 
+    // 1. Spawn queue
     if (state.waveActive && state.spawnQueue.length > 0) {
       state.spawnTimer -= dt;
       if (state.spawnTimer <= 0) {
@@ -688,6 +973,115 @@
       }
     }
 
+    // 2. Hero Titan AI, Movement, Attack, Out-of-Combat Regen & Respawn Cooldown!
+    const h = state.hero;
+    if (h) {
+      if (!h.alive) {
+        h.respawnTimer -= dt;
+        if (h.respawnTimer <= 0) {
+          h.alive = true;
+          h.hp = h.maxHp;
+          h.x = h.rallyX;
+          h.y = h.rallyY;
+          h.abilityCd = Math.min(h.abilityCd, 3);
+          state.beams.push({ kind: 'nova', x: h.x, y: h.y, r: 42, color: h.def.color, life: 0.4, maxLife: 0.4 });
+          spawnBurst(h.x, h.y, h.def.color, 22);
+          addFloat(h.x, h.y - 16, `${h.def.name.toUpperCase()} RETORNOU!`, '#4ade80');
+          MKD.Audio.play('hero_up');
+          haptic(60);
+        }
+        if (Math.floor(state.tick * 4) !== Math.floor((state.tick - dt) * 4)) updateHUD();
+      } else {
+        if (h.fireAnim > 0) h.fireAnim = Math.max(0, h.fireAnim - dt * 3.5);
+        if (h.hitFlash > 0) h.hitFlash = Math.max(0, h.hitFlash - dt);
+        if (h.abilityCd > 0) {
+          h.abilityCd = Math.max(0, h.abilityCd - dt);
+          if (Math.floor(state.tick * 4) !== Math.floor((state.tick - dt) * 4)) updateHUD();
+        }
+        if (h.atkCd > 0) h.atkCd -= dt;
+        h.outOfCombatTimer += dt;
+        // Out-of-combat natural Titan regeneration
+        if (h.outOfCombatTimer >= 4.0 && h.hp < h.maxHp) {
+          h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.065 * dt);
+          if (Math.random() < dt * 4) {
+            state.particles.push({ x: h.x + (Math.random() - 0.5) * 18, y: h.y - 4, vx: 0, vy: -14, life: 0.4, maxLife: 0.4, color: '#4ade80', size: 2 });
+          }
+          if (Math.floor(state.tick * 3) !== Math.floor((state.tick - dt) * 3)) updateHUD();
+        }
+
+        // Find nearest enemy within aggroRange of rally point (or close to hero)
+        let target = null, bestD = Infinity;
+        for (const e of state.enemies) {
+          if (e.dead) continue;
+          const dRally = Math.hypot(e.x - h.rallyX, e.y - h.rallyY);
+          const dHero = Math.hypot(e.x - h.x, e.y - h.y);
+          if (dRally <= h.def.aggroRange || dHero <= h.def.range + 22) {
+            if (dHero < bestD) { bestD = dHero; target = e; }
+          }
+        }
+
+        h.moving = false;
+        h.inCombat = false;
+        if (target) {
+          if (bestD > h.def.range - 4) {
+            // Move toward enemy to engage!
+            const dx = target.x - h.x, dy = target.y - h.y;
+            const step = h.def.speed * dt;
+            h.x += (dx / bestD) * step;
+            h.y += (dy / bestD) * step;
+            h.facing = dx >= 0 ? 'right' : 'left';
+            h.moving = true;
+          } else {
+            h.inCombat = true;
+            h.facing = target.x >= h.x ? 'right' : 'left';
+            if (h.atkCd <= 0) {
+              h.atkCd = h.def.rate;
+              h.fireAnim = 1;
+              if (h.id === 'mothra') {
+                state.projectiles.push({
+                  kind: 'mothra', x: h.x, y: h.y - 6, tx: target.x, ty: target.y, target,
+                  speed: 220, dmg: h.def.dmg, airBonus: h.def.airBonus, color: '#fde047',
+                });
+                MKD.Audio.play('mothra');
+              } else if (h.id === 'kong') {
+                // Seismic axe cleave splash
+                state.beams.push({ kind: 'nova', x: target.x, y: target.y, r: h.def.splash, color: '#f59e0b', life: 0.2, maxLife: 0.2 });
+                for (const e of state.enemies) {
+                  if (!e.dead && Math.hypot(e.x - target.x, e.y - target.y) <= h.def.splash) {
+                    damageEnemy(e, h.def.dmg, {});
+                  }
+                }
+                spawnBurst(target.x, target.y, '#38bdf8', 7);
+                MKD.Audio.play('kong');
+              } else if (h.id === 'shimo') {
+                state.beams.push({ kind: 'line', x1: h.x, y1: h.y - 2, x2: target.x, y2: target.y, color: '#bae6fd', width: 4, life: 0.18, maxLife: 0.18 });
+                damageEnemy(target, h.def.dmg, { slow: h.def.slow, slowDur: h.def.slowDur });
+                spawnBurst(target.x, target.y, '#e0f2fe', 7);
+                MKD.Audio.play('cryo');
+              } else {
+                // Godzilla melee claw/tail + mini atomic bite!
+                state.beams.push({ kind: 'line', x1: h.x, y1: h.y - 2, x2: target.x, y2: target.y, color: '#38bdf8', width: 4, life: 0.16, maxLife: 0.16 });
+                damageEnemy(target, h.def.dmg, { armorPierce: false });
+                spawnBurst(target.x, target.y, '#38bdf8', 8);
+                MKD.Audio.play('kong');
+              }
+            }
+          }
+        } else {
+          // Return smoothly to Rally Point
+          const dx = h.rallyX - h.x, dy = h.rallyY - h.y, d = Math.hypot(dx, dy);
+          if (d > 2) {
+            const step = Math.min(d, h.def.speed * dt);
+            h.x += (dx / d) * step;
+            h.y += (dy / d) * step;
+            if (Math.abs(dx) > 1) h.facing = dx >= 0 ? 'right' : 'left';
+            h.moving = true;
+          }
+        }
+      }
+    }
+
+    // 3. USS Argo plane
     if (state.argoPlane) {
       const p = state.argoPlane;
       p.x += 230 * dt;
@@ -703,27 +1097,25 @@
         state.beams.push({ kind: 'nova', x: p.targetX, y: p.y, r: 84, color: '#38bdf8', life: 0.45, maxLife: 0.45 });
         for (const e of state.enemies) {
           if (!e.dead && Math.hypot(e.x - p.targetX, e.y - p.y) <= 88) {
-            damageEnemy(e, 360 + state.wave * 34, {});
+            damageEnemy(e, 340 + state.wave * 32, {});
           }
         }
       }
       if (p.x > MKD.W + 60) state.argoPlane = null;
     }
 
+    // 4. Enemies movement, attacking nearby Hero Titan & special abilities
     const wps = state.mapDef.waypoints;
     const T = MKD.TILE;
     for (const e of state.enemies) {
       if (e.dead) continue;
       if (e.hitFlash > 0) e.hitFlash -= dt;
-      if (e.freezeTimer > 0) {
-        e.freezeTimer = Math.max(0, e.freezeTimer - dt);
-        continue; // Completely frozen by Shimo's Frostbite Blast!
-      }
-      if (e.slowTimer > 0) {
-        e.slowTimer -= dt;
-        if (e.slowTimer <= 0) e.slowFactor = 1;
-      }
-      if (e.regen && e.hp < e.maxHp) {
+      if (e.vulnTimer > 0) { e.vulnTimer -= dt; if (e.vulnTimer <= 0) e.vulnMult = 1; }
+      if (e.antiRegenTimer > 0) e.antiRegenTimer -= dt;
+      if (e.freezeTimer > 0) { e.freezeTimer = Math.max(0, e.freezeTimer - dt); continue; }
+      if (e.stunTimer > 0) { e.stunTimer = Math.max(0, e.stunTimer - dt); continue; }
+      if (e.slowTimer > 0) { e.slowTimer -= dt; if (e.slowTimer <= 0) e.slowFactor = 1; }
+      if (e.regen && e.antiRegenTimer <= 0 && e.hp < e.maxHp) {
         e.hp = Math.min(e.maxHp, e.hp + e.regen * dt);
       }
       if (e.fireTrail && Math.random() < dt * 12) {
@@ -733,7 +1125,23 @@
         state.particles.push({ x: e.x + (Math.random() - 0.5) * 20, y: e.y + (Math.random() - 0.5) * 18, vx: 0, vy: -12, life: 0.4, maxLife: 0.4, color: '#db2777', size: 2 });
       }
 
-      // Enemy special disruption abilities (EMP / Gigan Visor Laser / Destoroyah Micro-Oxygen Pulse)
+      // Enemy fights back against the Hero Titan when close!
+      let engagedHero = false;
+      if (h && h.alive) {
+        const dHero = Math.hypot(e.x - h.x, e.y - h.y);
+        const strikeRange = e.boss ? 44 : 32;
+        if (dHero <= strikeRange) {
+          if (!e.flying && !h.def.flying) engagedHero = true; // Ground foes skirmish & slow down while trading blows!
+          e.heroAtkCd -= dt;
+          if (e.heroAtkCd <= 0) {
+            e.heroAtkCd = e.boss ? 1.15 : 1.05;
+            state.beams.push({ kind: 'line', x1: e.x, y1: e.y - 2, x2: h.x, y2: h.y - 2, color: '#ef4444', width: e.boss ? 3 : 2, life: 0.14, maxLife: 0.14 });
+            damageHero(e.heroDmg);
+          }
+        }
+      }
+
+      // Enemy special disruption abilities
       if (e.emp || e.giganLaser || e.microOxygen) {
         e.abilityCd -= dt;
         if (e.abilityCd <= 0) {
@@ -768,11 +1176,10 @@
 
       const targetWp = wps[e.wpIndex];
       if (!targetWp) continue;
-      const tx = targetWp[0] * T + T / 2;
-      const ty = targetWp[1] * T + T / 2;
-      const dx = tx - e.x, dy = ty - e.y;
-      const d = Math.hypot(dx, dy);
-      const step = e.speed * e.slowFactor * dt;
+      const tx = targetWp[0] * T + T / 2, ty = targetWp[1] * T + T / 2;
+      const dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
+      const engageSlow = engagedHero ? (e.boss ? 0.55 : 0.28) : 1;
+      const step = e.speed * e.slowFactor * engageSlow * dt;
 
       if (Math.abs(dx) > 1) e.facing = dx >= 0 ? 'right' : 'left';
 
@@ -781,15 +1188,10 @@
         if (e.wpIndex >= wps.length) {
           e.dead = true;
           state.lives = Math.max(0, state.lives - e.damage);
-          state.shake = 10;
-          haptic(90);
-          MKD.Audio.play('hurt');
+          state.shake = 10; haptic(90); MKD.Audio.play('hurt');
           addFloat(e.x - 16, e.y - 10, `-${e.damage} BASE`, '#ef4444');
           updateHUD();
-          if (state.lives <= 0) {
-            triggerEnd(false);
-            return;
-          }
+          if (state.lives <= 0) { triggerEnd(false); return; }
         }
       } else {
         e.x += (dx / d) * step;
@@ -798,103 +1200,155 @@
       }
     }
 
-    // 4. Towers targeting & firing
+    // 5. Human Towers targeting & firing (with Dual Lv3A/Lv3B mechanics!)
+    const globalBuff = state.mothraOverclockTimer > 0 ? 1.55 : 1.0;
     for (const t of state.towers) {
       if (t.fireAnim > 0) t.fireAnim = Math.max(0, t.fireAnim - dt * 4);
-      if (t.stunTimer > 0) {
-        t.stunTimer = Math.max(0, t.stunTimer - dt);
-        continue;
-      }
-      if (t.cd > 0) {
-        t.cd -= dt * t.buffMult;
-        continue;
-      }
+      if (t.stunTimer > 0) { t.stunTimer = Math.max(0, t.stunTimer - dt); continue; }
+      if (t.cd > 0) { t.cd -= dt * t.buffMult * globalBuff; continue; }
 
       const def = MKD.TOWERS[t.type];
-      const lvl = def.levels[t.level];
+      const st = getTowerStats(t);
+      const effRange = st.range + (t.rangeBonus || 0);
 
-      let target = null, bestScore = -Infinity;
+      // Gather eligible enemies in range sorted by targeting priority
+      const inRange = [];
       for (const e of state.enemies) {
         if (e.dead || (e.flying && !def.canAir)) continue;
         const d = Math.hypot(e.x - t.x, e.y - t.y);
-        if (d > lvl.range) continue;
-        const sc = t.targetMode === 'first' ? e.dist : (t.targetMode === 'strong' ? e.hp : -d);
-        if (sc > bestScore) { bestScore = sc; target = e; }
+        if (d > effRange) continue;
+        let sc = t.targetMode === 'first' ? e.dist : (t.targetMode === 'strong' ? e.hp : -d);
+        if (t.type === 'sam' && e.flying) sc += 50000; // SAM prioritizes flyers!
+        inRange.push({ e, d, sc });
       }
+      if (inRange.length === 0) continue;
+      inRange.sort((a, b) => b.sc - a.sc);
+      const target = inRange[0].e;
 
-      if (!target) continue;
-      t.cd = lvl.rate;
+      t.cd = st.rate;
       t.fireAnim = 1;
       t.facing = target.x >= t.x ? 'right' : 'left';
 
-      if (t.type === 'godzilla') {
-        const ang = Math.atan2(target.y - t.y, target.x - t.x);
-        const len = lvl.range + 16;
-        const ex = t.x + Math.cos(ang) * len;
-        const ey = t.y + Math.sin(ang) * len;
-        state.beams.push({ kind: 'atomic', x1: t.x, y1: t.y - 3, x2: ex, y2: ey, color: lvl.beamColor, width: t.level === 2 ? 7 : 5, life: 0.34, maxLife: 0.34 });
-        for (const e of state.enemies) {
-          if (!e.dead && pointToSegmentDist(e.x, e.y, t.x, t.y, ex, ey) <= 15) {
-            damageEnemy(e, lvl.dmg, {});
-            spawnBurst(e.x, e.y, lvl.beamColor, 5);
+      if (t.type === 'maser') {
+        if (st.chain) {
+          // 3A: Arco Tesla — chain lightning jumping up to 3 enemies!
+          let cur = target;
+          const hitSet = new Set([cur]);
+          state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 4, x2: cur.x, y2: cur.y, color: '#a5f3fc', width: 3, life: 0.16, maxLife: 0.16 });
+          damageEnemy(cur, st.dmg, {});
+          spawnBurst(cur.x, cur.y, '#38bdf8', 4);
+          for (let j = 1; j < st.chain; j++) {
+            let nextE = null, bd = st.chainRange || 44;
+            for (const cand of state.enemies) {
+              if (cand.dead || hitSet.has(cand)) continue;
+              const dd = Math.hypot(cand.x - cur.x, cand.y - cur.y);
+              if (dd < bd) { bd = dd; nextE = cand; }
+            }
+            if (!nextE) break;
+            hitSet.add(nextE);
+            state.beams.push({ kind: 'line', x1: cur.x, y1: cur.y, x2: nextE.x, y2: nextE.y, color: '#fde047', width: 2, life: 0.16, maxLife: 0.16 });
+            damageEnemy(nextE, Math.round(st.dmg * 0.8), {});
+            cur = nextE;
           }
+        } else {
+          state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 4, x2: target.x, y2: target.y, color: t.branch === 'b' ? '#fde047' : '#38bdf8', width: t.branch === 'b' ? 3 : 2, life: 0.13, maxLife: 0.13 });
+          damageEnemy(target, st.dmg, {});
+          spawnBurst(target.x, target.y, '#38bdf8', 4);
         }
-        state.shake = Math.max(state.shake, t.level === 2 ? 4 : 2.5);
-        MKD.Audio.play('atomic');
-      } else if (t.type === 'shimo') {
-        // Shimo's Primordial Frostbite Blast — piercing freeze beam!
-        const ang = Math.atan2(target.y - t.y, target.x - t.x);
-        const len = lvl.range + 14;
-        const ex = t.x + Math.cos(ang) * len;
-        const ey = t.y + Math.sin(ang) * len;
-        state.beams.push({ kind: 'atomic', x1: t.x, y1: t.y - 2, x2: ex, y2: ey, color: lvl.beamColor, width: t.level === 2 ? 6 : 4, life: 0.32, maxLife: 0.32 });
-        for (const e of state.enemies) {
-          if (!e.dead && pointToSegmentDist(e.x, e.y, t.x, t.y, ex, ey) <= 16) {
-            damageEnemy(e, lvl.dmg, { slow: lvl.slow, slowDur: lvl.slowDur, freezeDur: lvl.freezeDur });
-            spawnBurst(e.x, e.y, '#e0f2fe', 6);
-          }
-        }
-        MKD.Audio.play('shimo');
-      } else if (t.type === 'maser') {
-        state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 4, x2: target.x, y2: target.y, color: t.level === 2 ? '#a5f3fc' : '#38bdf8', width: t.level === 2 ? 3 : 2, life: 0.14, maxLife: 0.14 });
-        damageEnemy(target, lvl.dmg, {});
-        spawnBurst(target.x, target.y, '#38bdf8', 4);
         MKD.Audio.play('maser');
       } else if (t.type === 'cryo') {
-        state.projectiles.push({ kind: 'cryo', x: t.x, y: t.y - 4, tx: target.x, ty: target.y, target, speed: 190, dmg: lvl.dmg, splash: lvl.splash, slow: lvl.slow, slowDur: lvl.slowDur, color: '#7dd3fc' });
+        state.projectiles.push({
+          kind: 'cryo', x: t.x, y: t.y - 4, tx: target.x, ty: target.y, target,
+          speed: 195, dmg: st.dmg, splash: st.splash, slow: st.slow, slowDur: st.slowDur,
+          freezeDur: st.freezeDur || 0, vuln: st.vuln || 0, vulnDur: st.vulnDur || 0,
+          color: t.branch === 'b' ? '#c084fc' : '#7dd3fc',
+        });
         MKD.Audio.play('cryo');
       } else if (t.type === 'orca') {
-        state.projectiles.push({ kind: 'orca', x: t.x, y: t.y - 5, tx: target.x, ty: target.y, target, speed: 155, dmg: lvl.dmg, splash: lvl.splash, color: '#f97316' });
+        const shots = st.multiShot || 1;
+        for (let s = 0; s < shots; s++) {
+          const tgt = inRange[s % inRange.length].e;
+          const ox = shots > 1 ? (s === 0 ? -5 : 5) : 0;
+          state.projectiles.push({
+            kind: st.heavyShell ? 'orca_heavy' : 'orca',
+            x: t.x + ox, y: t.y - 5, tx: tgt.x, ty: tgt.y, target: tgt,
+            speed: st.heavyShell ? 125 : 165,
+            dmg: st.dmg, splash: st.splash,
+            color: st.heavyShell ? '#f472b6' : '#f97316',
+          });
+        }
         MKD.Audio.play('orca');
-      } else if (t.type === 'kong') {
-        state.projectiles.push({ kind: 'axe', x: t.x, y: t.y - 4, tx: target.x, ty: target.y, target, speed: 205, dmg: lvl.dmg, splash: lvl.splash, color: t.level === 2 ? '#fde047' : '#38bdf8', rot: 0 });
-        MKD.Audio.play('kong');
-      } else if (t.type === 'mothra') {
-        state.projectiles.push({ kind: 'mothra', x: t.x, y: t.y - 6, tx: target.x, ty: target.y, target, speed: 215, dmg: lvl.dmg, airBonus: lvl.airBonus, color: '#fde047' });
-        MKD.Audio.play('mothra');
+      } else if (t.type === 'railgun') {
+        if (st.pierceLine) {
+          // 3A: Hyper-velocity Railgun piercing the whole line ignoring armor!
+          const ang = Math.atan2(target.y - t.y, target.x - t.x);
+          const ex = t.x + Math.cos(ang) * (effRange + 24);
+          const ey = t.y + Math.sin(ang) * (effRange + 24);
+          state.beams.push({ kind: 'atomic', x1: t.x, y1: t.y - 4, x2: ex, y2: ey, color: '#a5f3fc', width: 5, life: 0.25, maxLife: 0.25 });
+          for (const e of state.enemies) {
+            if (!e.dead && pointToSegmentDist(e.x, e.y, t.x, t.y, ex, ey) <= 13) {
+              damageEnemy(e, st.dmg, { armorPierce: true });
+              spawnBurst(e.x, e.y, '#a5f3fc', 6);
+            }
+          }
+          state.shake = Math.max(state.shake, 2.5);
+        } else if (st.burst) {
+          // 3B: Metralhadora Gauss 3x rapid armor-piercing shots!
+          for (let b = 0; b < st.burst; b++) {
+            const tgt = inRange[b % inRange.length].e;
+            state.beams.push({ kind: 'line', x1: t.x + (b - 1) * 3, y1: t.y - 4, x2: tgt.x, y2: tgt.y, color: '#fde047', width: 2, life: 0.14, maxLife: 0.14 });
+            damageEnemy(tgt, st.dmg, { armorPierce: true });
+            spawnBurst(tgt.x, tgt.y, '#fde047', 4);
+          }
+        } else {
+          state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 4, x2: target.x, y2: target.y, color: '#a5f3fc', width: 3, life: 0.18, maxLife: 0.18 });
+          damageEnemy(target, st.dmg, { armorPierce: true });
+          spawnBurst(target.x, target.y, '#a5f3fc', 6);
+        }
+        MKD.Audio.play('railgun');
+      } else if (t.type === 'sam') {
+        const shots = st.multiShot || 1;
+        for (let s = 0; s < shots; s++) {
+          const tgt = inRange[s % inRange.length].e;
+          state.projectiles.push({
+            kind: t.branch === 'b' ? 'sam_heavy' : 'sam',
+            x: t.x + (s - (shots - 1) / 2) * 4, y: t.y - 5,
+            tx: tgt.x, ty: tgt.y, target: tgt,
+            speed: t.branch === 'b' ? 210 : 240,
+            dmg: st.dmg, airBonus: st.airBonus,
+            antiRegenDur: st.antiRegenDur || 0,
+            slow: st.slow || 0, slowDur: st.slowDur || 0,
+            color: t.branch === 'b' ? '#38bdf8' : '#22c55e',
+          });
+        }
+        MKD.Audio.play('sam');
+      } else if (t.type === 'radar') {
+        state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 6, x2: target.x, y2: target.y, color: t.branch === 'b' ? '#f472b6' : '#fde047', width: t.branch === 'b' ? 3 : 2, life: 0.16, maxLife: 0.16 });
+        damageEnemy(target, st.dmg, { vuln: st.vuln || 0, vulnDur: st.vulnDur || 0 });
+        spawnBurst(target.x, target.y, t.branch === 'b' ? '#f472b6' : '#fde047', 4);
+        MKD.Audio.play('radar');
       }
     }
 
-    // 5. Projectiles
+    // 6. Projectiles
     for (let i = state.projectiles.length - 1; i >= 0; i--) {
       const p = state.projectiles[i];
       if (p.target && !p.target.dead) { p.tx = p.target.x; p.ty = p.target.y; }
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), step = p.speed * dt;
-      if (p.rot !== undefined) p.rot += dt * 16;
-
       if (d <= step + 3) {
         if (p.splash) {
-          spawnBurst(p.tx, p.ty, p.color, p.kind === 'orca' ? 14 : 9);
-          state.beams.push({ kind: 'nova', x: p.tx, y: p.ty, r: p.splash, color: p.color, life: 0.22, maxLife: 0.22 });
+          spawnBurst(p.tx, p.ty, p.color, p.kind === 'orca_heavy' ? 24 : 11);
+          state.beams.push({ kind: 'nova', x: p.tx, y: p.ty, r: p.splash, color: p.color, life: p.kind === 'orca_heavy' ? 0.34 : 0.22, maxLife: p.kind === 'orca_heavy' ? 0.34 : 0.22 });
+          if (p.kind === 'orca_heavy') state.shake = Math.max(state.shake, 4.5);
           for (const e of state.enemies) {
             if (!e.dead && Math.hypot(e.x - p.tx, e.y - p.ty) <= p.splash) {
-              if (p.kind === 'orca' && e.flying) continue;
-              damageEnemy(e, p.dmg, { slow: p.slow, slowDur: p.slowDur });
+              if ((p.kind === 'orca' || p.kind === 'orca_heavy') && e.flying) continue;
+              damageEnemy(e, p.dmg, { slow: p.slow, slowDur: p.slowDur, freezeDur: p.freezeDur, vuln: p.vuln, vulnDur: p.vulnDur });
             }
           }
         } else if (p.target && !p.target.dead) {
           spawnBurst(p.tx, p.ty, p.color, 6);
-          damageEnemy(p.target, p.dmg, { airBonus: p.airBonus });
+          damageEnemy(p.target, p.dmg, { airBonus: p.airBonus, antiRegenDur: p.antiRegenDur, slow: p.slow, slowDur: p.slowDur });
         }
         state.projectiles.splice(i, 1);
       } else {
@@ -903,11 +1357,19 @@
       }
     }
 
-    // 6. Cleanup & wave clear
+    // 7. Cleanup & wave clear (+ Radar Station passive income!)
     state.enemies = state.enemies.filter((e) => !e.dead);
     if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
       state.waveActive = false;
-      const bonus = 25 + state.wave * 9;
+      let radarIncome = 0;
+      for (const t of state.towers) {
+        if (t.type === 'radar') {
+          const inc = getTowerStats(t).waveIncome || 0;
+          radarIncome += inc;
+          if (inc > 0) addFloat(t.x, t.y - 10, `+${inc}⚡`, '#fde047');
+        }
+      }
+      const bonus = 28 + state.wave * 10 + radarIncome;
       state.energy += bonus;
       state.score += bonus * 5;
       addFloat(MKD.W / 2, 46, `ONDA ${state.wave} LIMPA! +${bonus}⚡`, '#22c55e');
@@ -945,7 +1407,7 @@
     $('result-title').textContent = victory ? 'VITÓRIA DA MONARCH!' : 'BASE DESTRUÍDA!';
     $('result-title').style.color = victory ? '#fde047' : '#ef4444';
     $('result-sub').textContent = victory
-      ? `Você derrotou Destoroyah em ${state.mapDef.name}! Pontuação: ${state.score}`
+      ? `Você e ${state.hero.def.name} derrotaram Destoroyah em ${state.mapDef.name}! Pontuação: ${state.score}`
       : `Os Titãs romperam as defesas na Onda ${state.wave}. Pontuação: ${state.score}`;
     $('btn-endless').classList.toggle('hidden', !victory);
     $('result-overlay').classList.remove('hidden');
@@ -969,7 +1431,7 @@
 
     ctx.drawImage(state.mapCanvas, 0, 0);
 
-    // 2. Animated water shimmer & per-map living atmosphere
+    // Animated water shimmer & Kaiju Breach portal
     const sh = Math.floor(state.tick * 4) % 4;
     ctx.fillStyle = state.mapDef.id === 'hollow' ? 'rgba(165,243,252,0.32)' : 'rgba(255,255,255,0.20)';
     for (const [wc, wr] of state.mapDef.waterTiles || []) {
@@ -977,7 +1439,6 @@
       ctx.fillRect(wc * MKD.TILE + 14 - sh * 2, wr * MKD.TILE + 17, 5, 1);
     }
 
-    // Animated Kaiju Breach Portal pulse at waypoint[0]
     const wp0 = state.mapDef.waypoints[0];
     const pPulse = 0.25 + 0.22 * Math.sin(state.tick * 5);
     ctx.fillStyle = `rgba(239,68,68,${pPulse.toFixed(2)})`;
@@ -985,18 +1446,13 @@
     ctx.fillStyle = '#fde047';
     ctx.fillRect(wp0[0] * MKD.TILE + 2, wp0[1] * MKD.TILE + 4 + (Math.floor(state.tick * 12) % 14), 2, 3);
 
-    // Map-specific animated landmarks (beacons, torches, pulsing crystals)
     const blink = Math.floor(state.tick * 3) % 2 === 0;
     for (const d of state.mapDef.decor || []) {
       const dx = d.c * MKD.TILE, dy = d.r * MKD.TILE;
       if (state.mapDef.id === 'tokyo' && (d.type === 'building' || d.type === 'tokyo_tower')) {
-        if (blink) {
-          ctx.fillStyle = '#ef4444';
-          ctx.fillRect(dx + (d.type === 'tokyo_tower' ? 11 : 17), dy + (d.type === 'tokyo_tower' ? 0 : 2), 2, 2);
-        }
+        if (blink) { ctx.fillStyle = '#ef4444'; ctx.fillRect(dx + (d.type === 'tokyo_tower' ? 11 : 17), dy + (d.type === 'tokyo_tower' ? 0 : 2), 2, 2); }
       } else if (state.mapDef.id === 'skull' && d.type === 'totem') {
-        ctx.fillStyle = blink ? '#fde047' : '#f97316';
-        ctx.fillRect(dx + 10, dy + (blink ? 0 : 1), 4, 3);
+        ctx.fillStyle = blink ? '#fde047' : '#f97316'; ctx.fillRect(dx + 10, dy + (blink ? 0 : 1), 4, 3);
       } else if (state.mapDef.id === 'hollow' && (d.type === 'crystal' || d.type === 'crystal_pink' || d.type === 'monolith')) {
         const glowA = (0.12 + 0.1 * Math.sin(state.tick * 3.5 + d.c)).toFixed(2);
         ctx.fillStyle = d.type === 'crystal_pink' ? `rgba(244,114,182,${glowA})` : `rgba(56,189,248,${glowA})`;
@@ -1004,27 +1460,26 @@
       }
     }
 
-    // 3. Monarch Base HQ at final waypoint + animated radar beacon
+    // Monarch Base HQ
     const lastWp = state.mapDef.waypoints[state.mapDef.waypoints.length - 1];
     if (MKD.SPRITES.base) {
       const bx = lastWp[0] * MKD.TILE - 4, by = lastWp[1] * MKD.TILE - 2;
       ctx.drawImage(MKD.SPRITES.base, bx, by);
-      // Rotating subtle searchlight / radar glint on HQ dome
-      ctx.fillStyle = blink ? '#a5f3fc' : '#38bdf8';
-      ctx.fillRect(bx + 14, by, 2, 2);
+      ctx.fillStyle = blink ? '#a5f3fc' : '#38bdf8'; ctx.fillRect(bx + 14, by, 2, 2);
     }
 
+    // Tower selection / placement preview
     if (state.selectedTower) {
       const st = state.selectedTower;
-      const lvl = MKD.TOWERS[st.type].levels[st.level];
-      drawPixelCircle(st.x, st.y, lvl.range, 'rgba(56,189,248,0.16)', '#38bdf8');
-      if (st.type === 'mothra') drawPixelCircle(st.x, st.y, lvl.buffRange, 'rgba(253,224,71,0.10)', '#fde047');
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 1;
+      const stats = getTowerStats(st);
+      const effR = stats.range + (st.rangeBonus || 0);
+      drawPixelCircle(st.x, st.y, effR, 'rgba(56,189,248,0.16)', '#38bdf8');
+      if (st.type === 'radar') drawPixelCircle(st.x, st.y, stats.buffRange || 62, 'rgba(253,224,71,0.10)', '#fde047');
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1;
       ctx.strokeRect(st.c * MKD.TILE + 0.5, st.r * MKD.TILE + 0.5, MKD.TILE - 1, MKD.TILE - 1);
     }
 
-    if (state.hoverTile && state.selectedBuild && !state.argoMode) {
+    if (state.hoverTile && state.selectedBuild && !state.argoMode && !state.heroMoveMode) {
       const { c, r } = state.hoverTile;
       const def = MKD.TOWERS[state.selectedBuild];
       const ok = canPlace(c, r) && state.energy >= def.cost;
@@ -1033,36 +1488,27 @@
       ctx.fillRect(c * MKD.TILE + 1, r * MKD.TILE + 1, MKD.TILE - 2, MKD.TILE - 2);
     }
 
+    // Human Towers
     const animFrame = Math.floor(state.tick * 4) % 2;
     for (const t of state.towers) {
-      ctx.fillStyle = '#090b12';
-      ctx.fillRect(t.c * MKD.TILE + 2, t.r * MKD.TILE + 17, 20, 5);
-      ctx.fillStyle = t.level === 2 ? '#eab308' : '#334155';
+      ctx.fillStyle = '#090b12'; ctx.fillRect(t.c * MKD.TILE + 2, t.r * MKD.TILE + 17, 20, 5);
+      ctx.fillStyle = t.level === 2 ? (t.branch === 'a' ? '#0ea5e9' : '#db2777') : (t.level === 1 ? '#eab308' : '#334155');
       ctx.fillRect(t.c * MKD.TILE + 3, t.r * MKD.TILE + 18, 18, 3);
-      if (t.buffed) {
-        ctx.fillStyle = 'rgba(253,224,71,0.35)';
+
+      if (t.buffed || state.mothraOverclockTimer > 0) {
+        ctx.fillStyle = state.mothraOverclockTimer > 0 ? 'rgba(253,224,71,0.55)' : 'rgba(253,224,71,0.30)';
         ctx.fillRect(t.c * MKD.TILE + 3, t.r * MKD.TILE + 20, 18, 2);
       }
 
-      let spList = MKD.SPRITES[t.type];
-      if (t.level === 2 && MKD.SPRITES[t.type + 'Lv3']) spList = MKD.SPRITES[t.type + 'Lv3'];
-      const sp = spList[t.fireAnim > 0.3 ? 1 : (t.type === 'mothra' ? animFrame : 0)];
-      const bob = t.type === 'mothra' ? Math.round(Math.sin(state.tick * 6 + t.c) * 2) : 0;
-      const sx = Math.round(t.x - sp.width / 2);
-      const sy = Math.round(t.y - sp.height / 2 - 2 + bob);
-
-      if (t.facing === 'left' && (t.type === 'godzilla' || t.type === 'kong' || t.type === 'shimo')) {
-        ctx.save();
-        ctx.translate(Math.round(t.x), 0);
-        ctx.scale(-1, 1);
-        ctx.drawImage(sp, -Math.round(sp.width / 2), sy);
-        ctx.restore();
-      } else {
-        ctx.drawImage(sp, sx, sy);
+      let spKey = t.type;
+      if (t.level === 2 && t.branch && MKD.SPRITES[`${t.type}_${t.branch}`]) {
+        spKey = `${t.type}_${t.branch}`;
       }
+      const sp = MKD.SPRITES[spKey][t.fireAnim > 0.3 ? 1 : 0];
+      ctx.drawImage(sp, Math.round(t.x - sp.width / 2), Math.round(t.y - sp.height / 2 - 2));
 
       for (let lv = 0; lv <= t.level; lv++) {
-        ctx.fillStyle = t.level === 2 ? (t.type === 'shimo' ? '#e0f2fe' : '#f472b6') : '#fde047';
+        ctx.fillStyle = t.level === 2 ? (t.branch === 'a' ? '#38bdf8' : '#f472b6') : '#fde047';
         ctx.fillRect(t.c * MKD.TILE + 4 + lv * 5, t.r * MKD.TILE + 1, 3, 3);
       }
 
@@ -1073,64 +1519,101 @@
       }
     }
 
-    // 6. Enemies & Colossal Bosses (enlarged scale + unique Boss Auras!)
+    // HERO TITAN RALLY FLAG + LIVING / RESPAWNING HERO!
+    const h = state.hero;
+    if (h) {
+      // Subtle Rally Point beacon
+      ctx.fillStyle = h.def.color;
+      ctx.fillRect(Math.round(h.rallyX) - 1, Math.round(h.rallyY) - 8, 2, 9);
+      ctx.fillRect(Math.round(h.rallyX) + 1, Math.round(h.rallyY) - 8, 5, 3);
+
+      if (!h.alive) {
+        // Respawn progress ring at rally point
+        drawPixelCircle(h.rallyX, h.rallyY, 13, 'rgba(9,11,18,0.65)', '#f87171');
+        ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#fde047';
+        ctx.fillText(`${Math.ceil(h.respawnTimer)}s`, Math.round(h.rallyX), Math.round(h.rallyY) + 3);
+      } else {
+        const pair = MKD.SPRITES[h.def.spriteKey];
+        const frameIdx = (h.fireAnim > 0.25 || (h.moving && animFrame === 1) || (h.def.flying && animFrame === 1)) ? 1 : 0;
+        const sp = pair[h.facing][frameIdx];
+        const drawW = Math.round(sp.width * h.def.scale);
+        const drawH = Math.round(sp.height * h.def.scale);
+        const flyOff = h.def.flying ? -9 + Math.round(Math.sin(state.tick * 6) * 2) : -5;
+
+        // Hero golden-cyan aura ring on ground (makes Hero immediately recognizable!)
+        drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42), 'rgba(56,189,248,0.16)', h.def.color);
+        if (state.heroMoveMode) {
+          drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.56), null, '#fde047');
+        }
+        // Shadow
+        ctx.fillStyle = 'rgba(0,0,0,0.52)';
+        ctx.fillRect(Math.round(h.x - drawW * 0.34), Math.round(h.y + 5), Math.round(drawW * 0.68), 6);
+
+        const hx = Math.round(h.x - drawW / 2);
+        const hy = Math.round(h.y - drawH / 2 + flyOff);
+        ctx.drawImage(sp, hx, hy, drawW, drawH);
+
+        if (h.hitFlash > 0) {
+          ctx.fillStyle = 'rgba(239,68,68,0.42)';
+          ctx.fillRect(hx + 2, hy + 2, drawW - 4, drawH - 4);
+        }
+
+        // Hero HP Bar + Crown Badge
+        const barW = 30, bx = Math.round(h.x - barW / 2), by = Math.max(2, hy - 7);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, barW + 2, 5);
+        const hRatio = Math.max(0, h.hp / h.maxHp);
+        ctx.fillStyle = hRatio > 0.45 ? '#38bdf8' : (hRatio > 0.2 ? '#fde047' : '#ef4444');
+        ctx.fillRect(bx, by, Math.ceil(barW * hRatio), 3);
+      }
+    }
+
+    // Enemies & Colossal Bosses
     const sorted = state.enemies.slice().sort((a, b) => (a.flying - b.flying) || (a.boss - b.boss) || (a.y - b.y));
     const walkFrame = Math.floor(state.tick * 6) % 2;
     for (const e of sorted) {
-      const sp = MKD.SPRITES[e.type][e.facing][e.freezeTimer > 0 ? 0 : walkFrame];
+      const sp = MKD.SPRITES[e.type][e.facing][(e.freezeTimer > 0 || e.stunTimer > 0) ? 0 : walkFrame];
       const sc = e.scale || 1;
       const drawW = Math.round(sp.width * sc);
       const drawH = Math.round(sp.height * sc);
       const flyOff = e.flying ? (e.boss ? -11 : -7) + Math.round(Math.sin(state.tick * 7 + e.dist * 0.1) * 2) : (e.boss ? -6 : 0);
 
-      // Unique Colossal Boss Ground Auras!
       if (e.boss) {
         const auraR = Math.round(drawW * 0.45 + Math.sin(state.tick * 6) * 3);
-        if (e.type === 'ghidorah') {
-          drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(245,158,11,0.14)', 'rgba(253,224,71,0.55)');
-        } else if (e.type === 'destoroyah') {
-          drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(219,39,119,0.18)', 'rgba(244,63,94,0.65)');
-        } else if (e.type === 'mechagodzilla') {
-          drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(239,68,68,0.12)', 'rgba(239,68,68,0.45)');
-        } else if (e.type === 'gigan') {
-          drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(20,184,166,0.14)', 'rgba(244,63,94,0.5)');
-        }
+        if (e.type === 'ghidorah') drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(245,158,11,0.14)', 'rgba(253,224,71,0.55)');
+        else if (e.type === 'destoroyah') drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(219,39,119,0.18)', 'rgba(244,63,94,0.65)');
+        else if (e.type === 'mechagodzilla') drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(239,68,68,0.12)', 'rgba(239,68,68,0.45)');
+        else if (e.type === 'gigan') drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(20,184,166,0.14)', 'rgba(244,63,94,0.5)');
       }
 
-      // Ground shadow scaled to enemy size
       ctx.fillStyle = e.boss ? 'rgba(0,0,0,0.56)' : 'rgba(0,0,0,0.42)';
       const shW = Math.round(drawW * 0.68);
-      const shH = e.boss ? 7 : 4;
-      ctx.fillRect(Math.round(e.x - shW / 2), Math.round(e.y + 5), shW, shH);
+      ctx.fillRect(Math.round(e.x - shW / 2), Math.round(e.y + 5), shW, e.boss ? 7 : 4);
 
       const dx = Math.round(e.x - drawW / 2);
       const dy = Math.round(e.y - drawH / 2 + flyOff);
       ctx.drawImage(sp, dx, dy, drawW, drawH);
 
-      // Solid ice block when frozen by Shimo!
       if (e.freezeTimer > 0) {
-        ctx.fillStyle = 'rgba(186,230,253,0.52)';
-        ctx.fillRect(dx, dy, drawW, drawH);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(dx + 0.5, dy + 0.5, drawW - 1, drawH - 1);
+        ctx.fillStyle = 'rgba(186,230,253,0.52)'; ctx.fillRect(dx, dy, drawW, drawH);
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(dx + 0.5, dy + 0.5, drawW - 1, drawH - 1);
       } else if (e.slowTimer > 0) {
-        ctx.fillStyle = 'rgba(125,211,252,0.36)';
-        ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4);
+        ctx.fillStyle = 'rgba(125,211,252,0.36)'; ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4);
       }
-
+      if (e.vulnTimer > 0) {
+        ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1; ctx.strokeRect(dx + 1.5, dy + 1.5, drawW - 3, drawH - 3);
+      }
+      if (e.stunTimer > 0) {
+        ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(e.x - 5), dy - 2, 10, 2);
+      }
       if (e.hitFlash > 0) {
-        ctx.fillStyle = 'rgba(255,255,255,0.48)';
-        ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4);
+        ctx.fillStyle = 'rgba(255,255,255,0.48)'; ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4);
       }
 
-      // Extra Boss Live FX (lightning bolts, saw sparks, micro-oxygen glow)
       if (e.type === 'ghidorah' && Math.random() < 0.55) {
         ctx.fillStyle = Math.random() > 0.35 ? '#fde047' : '#a855f7';
-        const lx = Math.round(e.x + (Math.random() - 0.5) * drawW);
-        const ly = Math.round(e.y - 10 + (Math.random() - 0.5) * drawH * 0.7);
-        ctx.fillRect(lx, ly, 2, 7);
-        ctx.fillRect(lx + 2, ly + 4, 3, 2);
+        const lx = Math.round(e.x + (Math.random() - 0.5) * drawW), ly = Math.round(e.y - 10 + (Math.random() - 0.5) * drawH * 0.7);
+        ctx.fillRect(lx, ly, 2, 7); ctx.fillRect(lx + 2, ly + 4, 3, 2);
       } else if (e.type === 'destoroyah' && Math.random() < 0.5) {
         ctx.fillStyle = Math.random() > 0.4 ? '#f472b6' : '#fde047';
         ctx.fillRect(Math.round(e.x + (Math.random() - 0.5) * drawW * 0.8), Math.round(dy + Math.random() * drawH), 2, 2);
@@ -1139,38 +1622,27 @@
         ctx.fillRect(Math.round(e.x + (e.facing === 'right' ? 4 : -6)), Math.round(e.y - 2 + (Math.random() - 0.5) * 6), 2, 2);
       }
 
-      // Health bar (extra wide & bold for colossal bosses!)
       const barW = e.boss ? Math.max(36, Math.round(drawW * 0.78)) : 14;
       const barH = e.boss ? 4 : 2;
-      const bx = Math.round(e.x - barW / 2);
-      const by = Math.max(2, dy - (e.boss ? 7 : 4));
-      ctx.fillStyle = '#090b12';
-      ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      const bx = Math.round(e.x - barW / 2), by = Math.max(2, dy - (e.boss ? 7 : 4));
+      ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
       const ratio = Math.max(0, e.hp / e.maxHp);
       ctx.fillStyle = e.boss ? (e.type === 'destoroyah' ? '#f43f5e' : (e.type === 'gigan' ? '#14b8a6' : '#f59e0b')) : (ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#eab308' : '#ef4444'));
       ctx.fillRect(bx, by, Math.ceil(barW * ratio), barH);
     }
 
-    // 6.5 Atmospheric Foreground Weather / Energy Motes (subtle, non-intrusive!)
+    // Weather / Atmospheric Motes
     if (state.mapDef.id === 'tokyo') {
-      // Subtle cyberpunk night drizzle streaks
       ctx.fillStyle = 'rgba(148,163,184,0.16)';
-      for (let i = 0; i < 18; i++) {
-        const rx = ((i * 97 + Math.floor(state.tick * 70)) % MKD.W);
-        const ry = ((i * 53 + Math.floor(state.tick * 150)) % MKD.H);
-        ctx.fillRect(rx, ry, 1, 5);
-      }
+      for (let i = 0; i < 18; i++) ctx.fillRect(((i * 97 + Math.floor(state.tick * 70)) % MKD.W), ((i * 53 + Math.floor(state.tick * 150)) % MKD.H), 1, 5);
     } else if (state.mapDef.id === 'skull') {
-      // Glowing golden jungle fireflies drifting softly
       for (let i = 0; i < 12; i++) {
         const fx = Math.round((i * 43 + Math.sin(state.tick * 1.2 + i) * 18 + MKD.W) % MKD.W);
         const fy = Math.round((i * 29 + Math.cos(state.tick * 0.9 + i * 2) * 12 + MKD.H) % MKD.H);
-        const alpha = (0.28 + 0.35 * Math.abs(Math.sin(state.tick * 2.5 + i))).toFixed(2);
-        ctx.fillStyle = `rgba(253,224,71,${alpha})`;
+        ctx.fillStyle = `rgba(253,224,71,${(0.28 + 0.35 * Math.abs(Math.sin(state.tick * 2.5 + i))).toFixed(2)})`;
         ctx.fillRect(fx, fy, 2, 2);
       }
     } else if (state.mapDef.id === 'hollow') {
-      // Rising anti-gravity Hollow Earth energy motes (cyan & magenta)
       for (let i = 0; i < 16; i++) {
         const mx = Math.round((i * 37 + Math.sin(state.tick + i) * 8 + MKD.W) % MKD.W);
         const my = Math.round((MKD.H - ((i * 41 + state.tick * 24) % MKD.H)));
@@ -1179,106 +1651,76 @@
       }
     }
 
+    // Beams & Shockwaves
     for (const b of state.beams) {
       const alpha = Math.max(0, b.life / b.maxLife);
-      ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.save(); ctx.globalAlpha = alpha;
       if (b.kind === 'atomic') {
-        ctx.strokeStyle = b.color;
-        ctx.lineWidth = b.width + 3;
-        ctx.beginPath();
-        ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
-        ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(2, b.width - 3);
-        ctx.beginPath();
-        ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
-        ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
-        ctx.stroke();
+        ctx.strokeStyle = b.color; ctx.lineWidth = b.width + 3; ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, b.width - 3); ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke();
       } else if (b.kind === 'line') {
-        ctx.strokeStyle = b.color;
-        ctx.lineWidth = b.width;
-        ctx.beginPath();
-        ctx.moveTo(Math.round(b.x1), Math.round(b.y1));
-        ctx.lineTo(Math.round(b.x2), Math.round(b.y2));
-        ctx.stroke();
+        ctx.strokeStyle = b.color; ctx.lineWidth = b.width; ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke();
       } else if (b.kind === 'nova') {
         drawPixelCircle(b.x, b.y, b.r * (1.2 - alpha * 0.6), null, b.color);
       }
       ctx.restore();
     }
 
+    // Projectiles
     for (const p of state.projectiles) {
       const px = Math.round(p.x), py = Math.round(p.y);
-      ctx.fillStyle = '#090b12'; ctx.fillRect(px - 3, py - 3, 6, 6);
-      ctx.fillStyle = p.color; ctx.fillRect(px - 2, py - 2, 4, 4);
-      if (p.kind === 'axe') { ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 1, py - 3, 2, 6); }
+      const sz = (p.kind === 'orca_heavy' || p.kind === 'sam_heavy') ? 7 : 4;
+      ctx.fillStyle = '#090b12'; ctx.fillRect(px - Math.floor(sz / 2) - 1, py - Math.floor(sz / 2) - 1, sz + 2, sz + 2);
+      ctx.fillStyle = p.color; ctx.fillRect(px - Math.floor(sz / 2), py - Math.floor(sz / 2), sz, sz);
+      if (p.kind === 'orca_heavy') { ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 1, py - 1, 3, 3); }
     }
 
     if (state.argoPlane && MKD.SPRITES.argo) {
       const p = state.argoPlane;
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.fillRect(Math.round(p.x - 10), Math.round(p.y + 16), 24, 6);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(p.x - 10), Math.round(p.y + 16), 24, 6);
       ctx.drawImage(MKD.SPRITES.argo, Math.round(p.x - 13), Math.round(p.y - 7));
     }
 
-    for (const pt of state.particles) {
-      ctx.fillStyle = pt.color;
-      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
-    }
+    for (const pt of state.particles) { ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size); }
 
-    ctx.font = 'bold 8px monospace';
-    ctx.textAlign = 'center';
+    ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
     for (const fl of state.floats) {
-      ctx.fillStyle = '#090b12';
-      ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
-      ctx.fillStyle = fl.color;
-      ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
+      ctx.fillStyle = '#090b12'; ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1);
+      ctx.fillStyle = fl.color; ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y));
     }
 
     if (state.argoMode) {
-      ctx.fillStyle = 'rgba(14,165,233,0.12)';
-      ctx.fillRect(0, 0, MKD.W, MKD.H);
-      ctx.font = 'bold 10px monospace';
-      ctx.fillStyle = '#38bdf8';
+      ctx.fillStyle = 'rgba(14,165,233,0.12)'; ctx.fillRect(0, 0, MKD.W, MKD.H);
+      ctx.font = 'bold 10px monospace'; ctx.fillStyle = '#38bdf8';
       ctx.fillText('TOQUE NO MAPA PARA CHAMAR O USS ARGO', MKD.W / 2, 18);
+    } else if (state.heroMoveMode && state.hero) {
+      ctx.fillStyle = 'rgba(253,224,71,0.08)'; ctx.fillRect(0, 0, MKD.W, MKD.H);
+      ctx.font = 'bold 10px monospace'; ctx.fillStyle = '#fde047';
+      ctx.fillText(`TOQUE NO MAPA PARA MOVER ${state.hero.def.name.toUpperCase()}`, MKD.W / 2, 18);
     }
 
     if (state.bannerTimer > 0) {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, state.bannerTimer * 1.5);
-      ctx.fillStyle = 'rgba(9,11,18,0.84)';
-      ctx.fillRect(70, 8, MKD.W - 140, 32);
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(70.5, 8.5, MKD.W - 141, 31);
-      ctx.font = 'bold 10px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fde047';
+      ctx.save(); ctx.globalAlpha = Math.min(1, state.bannerTimer * 1.5);
+      ctx.fillStyle = 'rgba(9,11,18,0.84)'; ctx.fillRect(58, 8, MKD.W - 116, 32);
+      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1; ctx.strokeRect(58.5, 8.5, MKD.W - 117, 31);
+      ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
       ctx.fillText(state.bannerText, MKD.W / 2, 22);
-      ctx.font = '8px monospace';
-      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '8px monospace'; ctx.fillStyle = '#e2e8f0';
       ctx.fillText(state.bannerSub, MKD.W / 2, 34);
       ctx.restore();
     }
 
-    if (state.empFlash > 0) {
-      ctx.fillStyle = `rgba(239,68,68,${state.empFlash * 0.25})`;
-      ctx.fillRect(0, 0, MKD.W, MKD.H);
-    }
-
+    if (state.empFlash > 0) { ctx.fillStyle = `rgba(239,68,68,${state.empFlash * 0.25})`; ctx.fillRect(0, 0, MKD.W, MKD.H); }
     ctx.restore();
   }
 
   function drawPixelCircle(cx, cy, r, fill, stroke) {
-    ctx.beginPath();
-    ctx.arc(Math.round(cx), Math.round(cy), Math.round(r), 0, Math.PI * 2);
+    ctx.beginPath(); ctx.arc(Math.round(cx), Math.round(cy), Math.round(r), 0, Math.PI * 2);
     if (fill) { ctx.fillStyle = fill; ctx.fill(); }
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
   }
 
-  // ==================== BUILD UI CARDS & MENU HERO ====================
+  // ==================== BUILD TOWER BAR & MENU HERO SELECTOR ====================
   function buildTowerBar() {
     const bar = $('tower-bar');
     bar.innerHTML = '';
@@ -1303,12 +1745,11 @@
       costEl.className = 'tower-cost';
       costEl.textContent = `${def.cost}⚡`;
 
-      btn.appendChild(icon);
-      btn.appendChild(nameEl);
-      btn.appendChild(costEl);
+      btn.appendChild(icon); btn.appendChild(nameEl); btn.appendChild(costEl);
 
       btn.addEventListener('click', () => {
         state.argoMode = false;
+        state.heroMoveMode = false;
         state.selectedTower = null;
         state.selectedBuild = id;
         $('build-tip').textContent = `${def.name}: ${def.desc}`;
@@ -1317,6 +1758,41 @@
       });
 
       bar.appendChild(btn);
+    }
+  }
+
+  function renderHeroSelector() {
+    const row = $('hero-select-grid');
+    if (!row) return;
+    row.innerHTML = '';
+    for (const id of MKD.HERO_ORDER) {
+      const h = MKD.HEROES[id];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'hero-pick' + (state.selectedHeroId === id ? ' active' : '');
+      btn.style.setProperty('--hc', h.color);
+
+      const sp = MKD.SPRITES[h.spriteKey].right[0];
+      const cv = document.createElement('canvas');
+      cv.width = sp.width; cv.height = sp.height; cv.className = 'hero-pick-sprite';
+      const hctx = cv.getContext('2d'); hctx.imageSmoothingEnabled = false; hctx.drawImage(sp, 0, 0);
+
+      const info = document.createElement('div');
+      info.className = 'hero-pick-info';
+      info.innerHTML = `
+        <div class="hero-pick-name" style="color:${h.color}">${h.name}</div>
+        <div class="hero-pick-role">HP ${h.hp} • ATK ${h.dmg}</div>
+        <div class="hero-pick-skill">★ ${h.abilityName}</div>
+      `;
+
+      btn.appendChild(cv);
+      btn.appendChild(info);
+      btn.addEventListener('click', () => {
+        state.selectedHeroId = id;
+        MKD.Audio.play('place');
+        renderHeroSelector();
+      });
+      row.appendChild(btn);
     }
   }
 
@@ -1332,8 +1808,7 @@
 
       const mini = document.createElement('canvas');
       mini.width = MKD.W; mini.height = MKD.H; mini.className = 'map-thumb';
-      const mctx = mini.getContext('2d');
-      mctx.imageSmoothingEnabled = false;
+      const mctx = mini.getContext('2d'); mctx.imageSmoothingEnabled = false;
       mctx.drawImage(MKD.renderMapCanvas(m, MKD.buildMapGrid(m)), 0, 0);
 
       const meta = document.createElement('div');
@@ -1344,31 +1819,10 @@
         <div class="map-best">${best > 0 ? `Recorde: Onda ${best}/${MKD.WAVES.length}` : 'Novo Setor Monarch'}</div>
       `;
 
-      card.appendChild(mini);
-      card.appendChild(meta);
+      card.appendChild(mini); card.appendChild(meta);
       card.addEventListener('click', () => startMap(idx));
       grid.appendChild(card);
     });
-
-    // Hero pixel banner: Kong, Shimo, Godzilla + Mothra vs Gigan, Ghidorah & Destoroyah!
-    const heroCanvas = $('menu-hero');
-    if (heroCanvas) {
-      const hctx = heroCanvas.getContext('2d');
-      hctx.imageSmoothingEnabled = false;
-      hctx.clearRect(0, 0, heroCanvas.width, heroCanvas.height);
-      hctx.drawImage(MKD.SPRITES.kong[0], 2, 20, 18, 18);
-      hctx.drawImage(MKD.SPRITES.shimo[1], 20, 22, 18, 18);
-      hctx.drawImage(MKD.SPRITES.godzilla[1], 38, 14, 22, 22);
-      hctx.drawImage(MKD.SPRITES.mothra[0], 66, 2, 16, 16);
-      // Atomic beam clash
-      hctx.fillStyle = '#38bdf8';
-      hctx.fillRect(58, 23, 38, 3);
-      hctx.fillStyle = '#ffffff';
-      hctx.fillRect(58, 24, 38, 1);
-      // Enemies right side: Gigan & Destoroyah!
-      hctx.drawImage(MKD.SPRITES.gigan.left[0], 92, 16, 22, 22);
-      hctx.drawImage(MKD.SPRITES.destoroyah.left[0], 112, 4, 34, 34);
-    }
   }
 
   function canvasCoords(ev) {
@@ -1391,21 +1845,15 @@
   }
 
   global.handleAndroidBack = function () {
-    if (state.dossierOpen) {
-      closeDossier();
-      return true;
-    }
+    if (state.dossierOpen) { closeDossier(); return true; }
     if (state.screen === 'play') {
-      if (state.argoMode) { state.argoMode = false; updateHUD(); return true; }
+      if (state.argoMode || state.heroMoveMode) { state.argoMode = false; state.heroMoveMode = false; updateHUD(); return true; }
       if (state.selectedTower) { state.selectedTower = null; updateHUD(); return true; }
       state.paused = !state.paused;
       $('pause-overlay').classList.toggle('hidden', !state.paused);
       return true;
     }
-    if (state.screen === 'victory' || state.screen === 'gameover') {
-      returnToMenu();
-      return true;
-    }
+    if (state.screen === 'victory' || state.screen === 'gameover') { returnToMenu(); return true; }
     return false;
   };
 
@@ -1418,6 +1866,7 @@
     ctx.imageSmoothingEnabled = false;
 
     buildTowerBar();
+    renderHeroSelector();
     renderMenuCards();
 
     canvas.addEventListener('pointerdown', (e) => {
@@ -1438,10 +1887,22 @@
     $('btn-argo').addEventListener('click', () => {
       if (state.argoCharge < 100 && !state.argoMode) return;
       state.argoMode = !state.argoMode;
+      state.heroMoveMode = false;
       state.selectedTower = null;
       MKD.Audio.play('place');
       updateHUD();
     });
+    $('btn-hero-move').addEventListener('click', () => {
+      if (!state.hero) return;
+      state.heroMoveMode = !state.heroMoveMode;
+      state.argoMode = false;
+      state.selectedTower = null;
+      if (state.heroMoveMode) $('build-tip').textContent = `Toque em qualquer ponto do mapa para mover ${state.hero.def.name}!`;
+      MKD.Audio.play('place');
+      updateHUD();
+    });
+    $('btn-hero-skill').addEventListener('click', triggerHeroAbility);
+
     $('btn-speed').addEventListener('click', () => {
       state.speed = state.speed === 1 ? 2 : 1;
       $('btn-speed').textContent = `${state.speed}x`;
@@ -1455,32 +1916,29 @@
       state.paused = !state.paused;
       $('pause-overlay').classList.toggle('hidden', !state.paused);
     });
-    $('btn-resume').addEventListener('click', () => {
-      state.paused = false;
-      $('pause-overlay').classList.add('hidden');
-    });
+    $('btn-resume').addEventListener('click', () => { state.paused = false; $('pause-overlay').classList.add('hidden'); });
     $('btn-restart').addEventListener('click', () => startMap(state.mapIndex));
     $('btn-menu').addEventListener('click', returnToMenu);
 
-    // Dossier buttons & tabs
-    $('btn-menu-dossier').addEventListener('click', () => openDossier('enemies'));
-    $('btn-hud-dossier').addEventListener('click', () => openDossier('enemies'));
-    $('btn-pause-dossier').addEventListener('click', () => {
-      $('pause-overlay').classList.add('hidden');
-      openDossier('enemies');
-    });
+    // Dossier
+    $('btn-menu-dossier').addEventListener('click', () => openDossier('heroes'));
+    $('btn-hud-dossier').addEventListener('click', () => openDossier('heroes'));
+    $('btn-pause-dossier').addEventListener('click', () => { $('pause-overlay').classList.add('hidden'); openDossier('heroes'); });
     $('btn-close-dossier').addEventListener('click', closeDossier);
-    $('tab-enemies').addEventListener('click', () => { state.dossierTab = 'enemies'; renderDossier(); });
+    $('tab-heroes').addEventListener('click', () => { state.dossierTab = 'heroes'; renderDossier(); });
     $('tab-towers').addEventListener('click', () => { state.dossierTab = 'towers'; renderDossier(); });
+    $('tab-enemies').addEventListener('click', () => { state.dossierTab = 'enemies'; renderDossier(); });
 
-    $('btn-upgrade').addEventListener('click', upgradeSelected);
+    // Tower Inspector (Lv2 + Dual Lv3A/Lv3B!)
+    $('btn-upgrade').addEventListener('click', upgradeLv2);
+    $('btn-branch-a').addEventListener('click', () => upgradeBranch('a'));
+    $('btn-branch-b').addEventListener('click', () => upgradeBranch('b'));
     $('btn-sell').addEventListener('click', sellSelected);
     $('btn-target').addEventListener('click', cycleTargetMode);
     $('btn-close-insp').addEventListener('click', () => { state.selectedTower = null; updateHUD(); });
 
     $('btn-endless').addEventListener('click', () => {
-      state.endless = true;
-      state.screen = 'play';
+      state.endless = true; state.screen = 'play';
       $('result-overlay').classList.add('hidden');
       showBanner('MODO INFINITO ATIVADO!', 'Sobreviva aos Titãs Ômega!', 2.6);
       updateHUD();
@@ -1492,9 +1950,6 @@
     requestAnimationFrame(loop);
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-  } else {
-    init();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })(window);

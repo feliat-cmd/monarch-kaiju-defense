@@ -1,6 +1,6 @@
 /* ==========================================================================
-   MONARCH: KAIJU DEFENSE (v2.1) — Rich Pixel-Art Maps, 7 Towers, 11 Kaiju
-   & 15 Waves + Monarch Dossier
+   MONARCH: KAIJU DEFENSE (v3.0) — 6 Human Towers (Dual Lv3 Branches),
+   4 Playable Allied Titan Heroes, 11 Kaiju & 15 Waves + 3 Rich Maps
    Grid: 20 cols x 11 rows, Tile size: 24px => 480x264 internal pixel buffer
    ========================================================================== */
 (function (global) {
@@ -14,7 +14,7 @@
   MKD.W = MKD.COLS * MKD.TILE; // 480
   MKD.H = MKD.ROWS * MKD.TILE; // 264
 
-  // ==================== 7 TOWERS & ALLIED TITANS ====================
+  // ==================== 6 HUMAN MONARCH TOWERS (DUAL LV3 BRANCHES!) ====================
   MKD.TOWERS = {
     maser: {
       id: 'maser',
@@ -22,19 +22,43 @@
       short: 'MASER',
       cost: 60,
       color: '#38bdf8',
-      desc: 'Disparo elétrico rápido da Monarch. Atinge terra e ar.',
+      desc: 'Canhão elétrico versátil da Monarch. Atinge terra e ar.',
       canAir: true,
       dossier: {
         code: 'MONARCH-M70 MASER',
-        role: 'Defesa Rápida Antiaérea',
-        lore: 'Canhão de feixe de micro-ondas amplificado desenvolvido pela Monarch para conter incursões de Skullcrawlers e parasitas alados.',
-        evoNote: 'Nv.3: Super Maser com disparo ultrarrápido de alta voltagem.',
+        role: 'Defesa Elétrica Versátil',
+        lore: 'Torre clássica de feixe de micro-ondas amplificado usada pela Monarch para contenção rápida terrestre e antiaérea.',
+        branchA: 'Arco Tesla: o raio salta em cadeia atingindo até 3 inimigos próximos.',
+        branchB: 'Feixe Foco Alfa: tiro ultrarrápido de altíssimo DPS contra alvo único.',
       },
       levels: [
-        { dmg: 18, range: 66, rate: 0.48, upgradeCost: 55, title: 'Maser Mk-I' },
-        { dmg: 30, range: 76, rate: 0.38, upgradeCost: 90, title: 'Maser Mk-II' },
-        { dmg: 52, range: 88, rate: 0.28, upgradeCost: 0, title: 'Super Maser' },
+        { dmg: 16, range: 66, rate: 0.50, upgradeCost: 55, title: 'Maser Mk-I' },
+        { dmg: 26, range: 76, rate: 0.40, upgradeCost: 110, title: 'Maser Mk-II' },
       ],
+      branches: {
+        a: {
+          title: 'Arco Tesla',
+          short: 'ARCO TESLA',
+          badge: 'Cadeia 3x',
+          desc: 'Raio salta para até 3 inimigos',
+          cost: 115,
+          dmg: 34,
+          range: 86,
+          rate: 0.42,
+          chain: 3,
+          chainRange: 44,
+        },
+        b: {
+          title: 'Maser Foco Alfa',
+          short: 'FOCO ALFA',
+          badge: 'DPS Máx',
+          desc: 'Cadência extrema em alvo único',
+          cost: 115,
+          dmg: 44,
+          range: 92,
+          rate: 0.22,
+        },
+      },
     },
     cryo: {
       id: 'cryo',
@@ -42,169 +66,390 @@
       short: 'CRYO-32',
       cost: 85,
       color: '#7dd3fc',
-      desc: 'Emissor criogênico em área que retarda bandos de Titãs.',
+      desc: 'Emissor criogênico em área que retarda hordas terrestres e aéreas.',
       canAir: true,
       dossier: {
         code: 'OUTPOST-32 CRYO',
         role: 'Controle de Multidão (Área)',
-        lore: 'Baseado nos sistemas de contenção glacial da Antártida. Dispara cápsulas de nitrogênio que desaceleram múltiplos inimigos.',
-        evoNote: 'Nv.3: Câmara Zero Absoluto — 65% de lentidão em área ampla.',
+        lore: 'Adaptado dos geradores de contenção da Antártida. Dispara cápsulas criogênicas que desaceleram bandos inteiros.',
+        branchA: 'Zero Absoluto: congela inimigos completamente no lugar em blocos de gelo.',
+        branchB: 'Quebra-Gelo: área maior e inimigos atingidos sofrem +35% de dano extra.',
       },
       levels: [
-        { dmg: 14, range: 62, rate: 1.05, slow: 0.45, slowDur: 2.2, splash: 26, upgradeCost: 70, title: 'Cryo Emissor' },
-        { dmg: 24, range: 72, rate: 0.92, slow: 0.55, slowDur: 2.8, splash: 32, upgradeCost: 110, title: 'Torre Antártica' },
-        { dmg: 42, range: 84, rate: 0.78, slow: 0.65, slowDur: 3.4, splash: 40, upgradeCost: 0, title: 'Zero Absoluto' },
+        { dmg: 12, range: 62, rate: 1.05, slow: 0.42, slowDur: 2.2, splash: 26, upgradeCost: 70, title: 'Cryo Emissor' },
+        { dmg: 20, range: 72, rate: 0.92, slow: 0.52, slowDur: 2.8, splash: 32, upgradeCost: 120, title: 'Torre Antártica' },
       ],
+      branches: {
+        a: {
+          title: 'Zero Absoluto',
+          short: 'ZERO ABS.',
+          badge: 'Congela',
+          desc: 'Congela inimigos + 65% lentidão',
+          cost: 125,
+          dmg: 32,
+          range: 82,
+          rate: 0.95,
+          slow: 0.65,
+          slowDur: 3.4,
+          freezeDur: 0.75,
+          splash: 38,
+        },
+        b: {
+          title: 'Cryo Quebra-Gelo',
+          short: 'QUEBRA-GELO',
+          badge: '+35% Dano',
+          desc: 'Área gigante + vulnerabilidade',
+          cost: 125,
+          dmg: 38,
+          range: 88,
+          rate: 0.85,
+          slow: 0.5,
+          slowDur: 3.2,
+          vuln: 0.35,
+          vulnDur: 4.0,
+          splash: 48,
+        },
+      },
     },
     orca: {
       id: 'orca',
       name: 'Artilharia ORCA',
       short: 'ORCA',
-      cost: 115,
+      cost: 110,
       color: '#f97316',
-      desc: 'Mísseis pesados de longo alcance com dano explosivo em área.',
+      desc: 'Morteiros e mísseis pesados explosivos contra hordas terrestres.',
       canAir: false,
       dossier: {
         code: 'PROJETO ORCA-X',
         role: 'Artilharia Explosiva Terrestre',
-        lore: 'Combina ondas bioacústicas ORCA com ogivas termobáricas pesadas para devastar grupos terrestres blindados.',
-        evoNote: 'Nv.3: Ogiva ORCA Alfa — explosão massiva terrestre.',
+        lore: 'Plataforma de lançamento de ogivas pesadas guiadas por sonar bioacústico ORCA para esmagar enxames terrestres.',
+        branchA: 'Salva Dupla: dispara 2 projéteis simultâneos com cadência rápida.',
+        branchB: 'Morteiro O₂: projétil colossal com dano e área massivos, porém tiro lento.',
       },
       levels: [
-        { dmg: 46, range: 94, rate: 1.45, splash: 34, upgradeCost: 85, title: 'ORCA Mk-I' },
-        { dmg: 82, range: 108, rate: 1.25, splash: 42, upgradeCost: 135, title: 'ORCA Salva' },
-        { dmg: 145, range: 124, rate: 1.05, splash: 52, upgradeCost: 0, title: 'Ogiva ORCA Alfa' },
+        { dmg: 42, range: 92, rate: 1.45, splash: 32, upgradeCost: 85, title: 'ORCA Mk-I' },
+        { dmg: 74, range: 104, rate: 1.30, splash: 38, upgradeCost: 145, title: 'ORCA Salva' },
       ],
+      branches: {
+        a: {
+          title: 'Salva Dupla ORCA',
+          short: 'SALVA DUPLA',
+          badge: '2x Tiros',
+          desc: 'Dispara 2 projéteis ao mesmo tempo',
+          cost: 145,
+          dmg: 72,
+          range: 112,
+          rate: 1.12,
+          splash: 34,
+          multiShot: 2,
+        },
+        b: {
+          title: 'Morteiro Destruidor',
+          short: 'MORTEIRO O₂',
+          badge: 'Mega Área',
+          desc: 'Projétil colossal, dano/área enormes, lento',
+          cost: 155,
+          dmg: 185,
+          range: 128,
+          rate: 2.05,
+          splash: 60,
+          heavyShell: true,
+        },
+      },
+    },
+    railgun: {
+      id: 'railgun',
+      name: 'Bunker Railgun',
+      short: 'RAILGUN',
+      cost: 130,
+      color: '#a5f3fc',
+      desc: 'Canhão eletromagnético sniper de longo alcance que ignora armadura.',
+      canAir: true,
+      dossier: {
+        code: 'G-FORCE RAILGUN',
+        role: 'Sniper Anti-Blindagem',
+        lore: 'Acelerador linear militar de alcance extremo projetado para perfurar a carapaça blindada de MUTOs, Mechagodzilla e Destoroyah.',
+        branchA: 'Railgun Perfurante: feixe hipersônico atravessa toda a linha ignorando armadura.',
+        branchB: 'Gauss Tripla: rajada rápida de 3 tiros perfurantes de médio alcance.',
+      },
+      levels: [
+        { dmg: 64, range: 116, rate: 1.65, armorPierce: true, upgradeCost: 95, title: 'Railgun Mk-I' },
+        { dmg: 110, range: 130, rate: 1.50, armorPierce: true, upgradeCost: 155, title: 'Railgun G-II' },
+      ],
+      branches: {
+        a: {
+          title: 'Railgun Perfurante',
+          short: 'PERFURANTE',
+          badge: 'Atravessa',
+          desc: 'Raio perfura todos na linha (100% AP)',
+          cost: 165,
+          dmg: 175,
+          range: 152,
+          rate: 1.60,
+          armorPierce: true,
+          pierceLine: true,
+        },
+        b: {
+          title: 'Gauss Tripla',
+          short: 'GAUSS 3x',
+          badge: 'Rajada 3x',
+          desc: 'Dispara rajadas rápidas de 3 tiros AP',
+          cost: 160,
+          dmg: 58,
+          range: 116,
+          rate: 0.72,
+          armorPierce: true,
+          burst: 3,
+        },
+      },
+    },
+    sam: {
+      id: 'sam',
+      name: 'Bateria SAM',
+      short: 'SAM AR',
+      cost: 95,
+      color: '#22c55e',
+      desc: 'Mísseis teleguiados especialistas em abater Kaijus voadores (+100% AR).',
+      canAir: true,
+      dossier: {
+        code: 'MONARCH SAM-9',
+        role: 'Especialista Antiaéreo',
+        lore: 'Bateria defensiva equipada com radares térmicos capazes de travar em Warbats, Rodan, King Ghidorah e Destoroyah em pleno voo.',
+        branchA: 'Enxame Stinger: lança 4 micromísseis teleguiados simultâneos.',
+        branchB: 'Caça-Titã EMP: míssil gigante que quebra regeneração e retarda voadores.',
+      },
+      levels: [
+        { dmg: 24, range: 88, rate: 0.85, airBonus: 2.0, upgradeCost: 75, title: 'SAM Mk-I' },
+        { dmg: 40, range: 100, rate: 0.75, airBonus: 2.1, upgradeCost: 130, title: 'SAM Interceptor' },
+      ],
+      branches: {
+        a: {
+          title: 'Enxame Stinger',
+          short: 'STINGER 4x',
+          badge: '4 Mísseis',
+          desc: 'Lança 4 mísseis teleguiados por vez',
+          cost: 140,
+          dmg: 32,
+          range: 108,
+          rate: 0.92,
+          airBonus: 2.0,
+          multiShot: 4,
+        },
+        b: {
+          title: 'Caça-Titã EMP',
+          short: 'CAÇA-TITÃ',
+          badge: 'Anti-Regen',
+          desc: 'Dano extremo em voadores + anula cura',
+          cost: 145,
+          dmg: 92,
+          range: 126,
+          rate: 1.25,
+          airBonus: 2.4,
+          antiRegenDur: 5.0,
+          slow: 0.35,
+          slowDur: 2.5,
+        },
+      },
+    },
+    radar: {
+      id: 'radar',
+      name: 'Radar Monarch',
+      short: 'RADAR',
+      cost: 135,
+      color: '#fde047',
+      desc: 'Acelera torres vizinhas (+22%) e gera +20⚡ ao fim de cada onda.',
+      canAir: true,
+      dossier: {
+        code: 'MONARCH C&C HUB',
+        role: 'Suporte Tático & Economia',
+        lore: 'Estação de comando e energia que coordena disparos das torres próximas e extrai energia geotérmica entre ondas.',
+        branchA: 'Comando ORCA: aura gigante (+42% cadência e +16 alcance) + marca inimigos.',
+        branchB: 'Reator Hollow: gera +65⚡ por onda e dispara feixes defensivos de plasma.',
+      },
+      levels: [
+        { dmg: 10, range: 68, rate: 1.15, buffRange: 62, buffMult: 1.22, rangeBonus: 6, waveIncome: 20, upgradeCost: 95, title: 'Radar Tático' },
+        { dmg: 16, range: 76, rate: 1.0, buffRange: 74, buffMult: 1.30, rangeBonus: 10, waveIncome: 35, upgradeCost: 145, title: 'Estação Monarch' },
+      ],
+      branches: {
+        a: {
+          title: 'Comando ORCA',
+          short: 'COMANDO',
+          badge: '+42% Buff',
+          desc: 'Aura gigante (+42% vel, +16 alc) + Marca',
+          cost: 150,
+          dmg: 22,
+          range: 92,
+          rate: 0.85,
+          buffRange: 96,
+          buffMult: 1.42,
+          rangeBonus: 16,
+          waveIncome: 35,
+          vuln: 0.25,
+          vulnDur: 3.5,
+        },
+        b: {
+          title: 'Reator Hollow',
+          short: 'REATOR ⚡',
+          badge: '+65⚡/Onda',
+          desc: 'Gera +65⚡ por onda + Plasma defensivo',
+          cost: 155,
+          dmg: 48,
+          range: 88,
+          rate: 0.55,
+          buffRange: 74,
+          buffMult: 1.30,
+          rangeBonus: 10,
+          waveIncome: 65,
+        },
+      },
+    },
+  };
+
+  MKD.TOWER_ORDER = ['maser', 'cryo', 'orca', 'railgun', 'sam', 'radar'];
+
+  // ==================== 4 PLAYABLE ALLIED TITAN HEROES ====================
+  MKD.HEROES = {
+    godzilla: {
+      id: 'godzilla',
+      name: 'Godzilla',
+      title: 'Rei dos Monstros',
+      code: 'TITANUS GOJIRA',
+      color: '#38bdf8',
+      spriteKey: 'hero_godzilla',
+      scale: 1.24,
+      hp: 860,
+      dmg: 54,
+      rate: 0.92,
+      range: 38,
+      aggroRange: 95,
+      speed: 44,
+      flying: false,
+      canAir: true,
+      respawnCd: 18,
+      abilityName: 'SOPRO ATÔMICO',
+      abilityCd: 16,
+      abilityDesc: 'Dispara um feixe termonuclear perfurante que atravessa e incinera toda uma fileira de Kaijus.',
+      lore: 'O Predador Alfa supremo. Luta na linha de frente esmagando hordas e dispara o lendário Sopro Atômico sob seu comando.',
+    },
+    kong: {
+      id: 'kong',
+      name: 'Kong',
+      title: 'Guardião da Terra Oca',
+      code: 'TITANUS KONG',
+      color: '#f59e0b',
+      spriteKey: 'hero_kong',
+      scale: 1.24,
+      hp: 780,
+      dmg: 62,
+      rate: 0.88,
+      range: 34,
+      splash: 28,
+      aggroRange: 105,
+      speed: 58,
+      flying: false,
+      canAir: true,
+      respawnCd: 16,
+      abilityName: 'IMPACTO SÍSMICO',
+      abilityCd: 14,
+      abilityDesc: 'Salta sobre os inimigos esmagando o chão com o Machado Atômico + Manopla B.E.A.S.T, causando dano em área e atordoamento.',
+      lore: 'Guerreiro veloz armado com o Machado Dorsal e a Manopla B.E.A.S.T. Intercepta rapidamente inimigos que escapam das torres.',
+    },
+    shimo: {
+      id: 'shimo',
+      name: 'Shimo',
+      title: 'Titã do Gelo Primordial',
+      code: 'TITANUS SHIMO',
+      color: '#a5f3fc',
+      spriteKey: 'hero_shimo',
+      scale: 1.22,
+      hp: 1040,
+      dmg: 42,
+      rate: 1.0,
+      range: 42,
+      slow: 0.5,
+      slowDur: 2.5,
+      aggroRange: 90,
+      speed: 40,
+      flying: false,
+      canAir: true,
+      respawnCd: 20,
+      abilityName: 'ERA GLACIAL',
+      abilityCd: 18,
+      abilityDesc: 'Libera uma explosão glacial gigante ao seu redor, congelando totalmente todos os Kaijus próximos em blocos de gelo.',
+      lore: 'A Titã mais resistente de todas. Segura chefões na linha de frente enquanto congela hordas inteiras com seu frio primordial.',
     },
     mothra: {
       id: 'mothra',
       name: 'Mothra',
-      short: 'MOTHRA',
-      cost: 140,
+      title: 'Rainha dos Monstros',
+      code: 'TITANUS MOSURA',
       color: '#fde047',
-      desc: 'Rainha dos Monstros! Dano aéreo bônus + acelera torres vizinhas.',
+      spriteKey: 'hero_mothra',
+      scale: 1.18,
+      hp: 580,
+      dmg: 38,
+      rate: 0.65,
+      range: 74,
+      airBonus: 1.75,
+      aggroRange: 115,
+      speed: 68,
+      flying: true,
       canAir: true,
-      dossier: {
-        code: 'TITANUS MOSURA',
-        role: 'Suporte Alfa & Antiaéreo',
-        lore: 'A Rainha dos Monstros irradia luz bioluminescente que fortalece aliados próximos (+22% a +45% de cadência) e abate ameaças voadoras.',
-        evoNote: 'Nv.3: Mothra Divina — dobra o dano contra voadores e amplia a aura.',
-      },
-      levels: [
-        { dmg: 26, range: 82, rate: 0.68, buffRange: 60, buffMult: 1.22, airBonus: 1.6, upgradeCost: 100, title: 'Santuário Mothra' },
-        { dmg: 44, range: 94, rate: 0.56, buffRange: 72, buffMult: 1.32, airBonus: 1.75, upgradeCost: 150, title: 'Luz Bioluminescente' },
-        { dmg: 76, range: 108, rate: 0.44, buffRange: 86, buffMult: 1.45, airBonus: 2.0, upgradeCost: 0, title: 'Mothra Divina' },
-      ],
-    },
-    kong: {
-      id: 'kong',
-      name: 'Kong (Machado)',
-      short: 'KONG',
-      cost: 165,
-      color: '#fb923c',
-      desc: 'Arremessa o Machado Atômico causando dano massivo em ondas de choque.',
-      canAir: true,
-      dossier: {
-        code: 'TITANUS KONG',
-        role: 'Combatente de Impacto',
-        lore: 'Guardião da Terra Oca armado com o Machado Dorsal ancestral forjado para canalizar energia titânica em golpes sísmicos.',
-        evoNote: 'Nv.3: Kong Manopla B.E.A.S.T — impactos elétricos devastadores.',
-      },
-      levels: [
-        { dmg: 65, range: 72, rate: 1.15, splash: 28, upgradeCost: 120, title: 'Kong Guerreiro' },
-        { dmg: 115, range: 82, rate: 0.98, splash: 36, upgradeCost: 175, title: 'Machado Carregado' },
-        { dmg: 205, range: 94, rate: 0.82, splash: 46, upgradeCost: 0, title: 'Kong Manopla B.E.A.S.T' },
-      ],
-    },
-    shimo: {
-      id: 'shimo',
-      name: 'Shimo (Gelo)',
-      short: 'SHIMO',
-      cost: 200,
-      color: '#e0f2fe',
-      desc: 'Titã Primordial! Sopro Glacial perfurante que congela totalmente inimigos.',
-      canAir: true,
-      dossier: {
-        code: 'TITANUS SHIMO',
-        role: 'Titã Glacial Perfurante',
-        lore: 'A mãe de todos os Titãs, causadora da última Era do Gelo. Seu Sopro Glacial perfura fileiras inteiras, congelando inimigos no lugar.',
-        evoNote: 'Nv.3: Shimo Era Glacial — feixe perfurante extremo com congelamento profundo.',
-      },
-      levels: [
-        { dmg: 54, range: 96, rate: 1.45, pierce: true, slow: 0.65, slowDur: 3.0, freezeDur: 0.7, beamColor: '#bae6fd', upgradeCost: 145, title: 'Shimo Desperta' },
-        { dmg: 96, range: 110, rate: 1.25, pierce: true, slow: 0.72, slowDur: 3.6, freezeDur: 1.0, beamColor: '#e0f2fe', upgradeCost: 200, title: 'Cristais Primordiais' },
-        { dmg: 168, range: 126, rate: 1.05, pierce: true, slow: 0.8, slowDur: 4.2, freezeDur: 1.35, beamColor: '#ffffff', upgradeCost: 0, title: 'Shimo Era Glacial' },
-      ],
-    },
-    godzilla: {
-      id: 'godzilla',
-      name: 'Godzilla Alfa',
-      short: 'GODZILLA',
-      cost: 240,
-      color: '#0ea5e9',
-      desc: 'Sopro Atômico perfurante em linha! Lv3 evolui para Godzilla Rosa.',
-      canAir: true,
-      dossier: {
-        code: 'TITANUS GOJIRA',
-        role: 'Rei dos Monstros (Perfurante)',
-        lore: 'O Predador Alfa supremo que mantém o equilíbrio natural. Suas placas dorsais carregam radiação pura para disparar o lendário Sopro Atômico.',
-        evoNote: 'Nv.3: Godzilla Evoluído (Rosa-Magenta) — feixe termonuclear de alcance extremo.',
-      },
-      levels: [
-        { dmg: 85, range: 104, rate: 1.55, pierce: true, beamColor: '#38bdf8', upgradeCost: 165, title: 'Godzilla (2019)' },
-        { dmg: 148, range: 118, rate: 1.3, pierce: true, beamColor: '#7dd3fc', upgradeCost: 230, title: 'Godzilla Supercarga' },
-        { dmg: 270, range: 136, rate: 1.0, pierce: true, beamColor: '#f472b6', upgradeCost: 0, title: 'Godzilla Evoluído' },
-      ],
+      respawnCd: 15,
+      abilityName: 'LUZ DIVINA',
+      abilityCd: 15,
+      abilityDesc: 'Explosão bioluminescente que causa dano em área, restaura 40% da vida de Mothra e sobrecarrega torres próximas (+55% vel por 6s).',
+      lore: 'Rainha alada que sobrevoa qualquer terreno, abate inimigos aéreos à distância e fortalece toda a linha de defesa humana.',
     },
   };
 
-  MKD.TOWER_ORDER = ['maser', 'cryo', 'orca', 'mothra', 'kong', 'shimo', 'godzilla'];
+  MKD.HERO_ORDER = ['godzilla', 'kong', 'shimo', 'mothra'];
 
   // ==================== 11 ENEMIES & COLOSSAL KAIJU BOSSES ====================
   MKD.ENEMIES = {
     skullcrawler: {
-      id: 'skullcrawler', name: 'Skullcrawler', hp: 62, speed: 38, reward: 12, damage: 1, flying: false, size: 16, scale: 1,
-      dossier: { code: 'CRANIUM REPTANT', threat: 'CLASSE I', color: '#94a3b8', traits: 'Terrestre • Rápido • Em Bando', weakness: 'Maser e Artilharia ORCA', lore: 'Predadores subterrâneos vorazes da Ilha da Caveira que atacam em enxames incessantes.' },
+      id: 'skullcrawler', name: 'Skullcrawler', hp: 58, speed: 38, reward: 12, damage: 1, heroDmg: 14, flying: false, size: 16, scale: 1,
+      dossier: { code: 'CRANIUM REPTANT', threat: 'CLASSE I', color: '#94a3b8', traits: 'Terrestre • Rápido • Em Bando', weakness: 'Maser (Arco Tesla) e ORCA', lore: 'Predadores subterrâneos vorazes da Ilha da Caveira que atacam em enxames incessantes.' },
     },
     warbat: {
-      id: 'warbat', name: 'Warbat', hp: 88, speed: 35, reward: 16, damage: 1, flying: true, size: 16, scale: 1,
-      dossier: { code: 'NOZUKIS / WARBAT', threat: 'CLASSE II', color: '#f97316', traits: 'Voador • Imune à ORCA', weakness: 'Mothra (dano bônus) e Maser', lore: 'Serpentes aladas gigantes da Terra Oca que planam sobre obstáculos terrestres.' },
+      id: 'warbat', name: 'Warbat', hp: 82, speed: 35, reward: 16, damage: 1, heroDmg: 16, flying: true, size: 16, scale: 1,
+      dossier: { code: 'NOZUKIS / WARBAT', threat: 'CLASSE II', color: '#f97316', traits: 'Voador • Imune à ORCA', weakness: 'Bateria SAM e Mothra', lore: 'Serpentes aladas gigantes da Terra Oca que planam sobre obstáculos terrestres.' },
     },
     muto_male: {
-      id: 'muto_male', name: 'MUTO Macho', hp: 115, speed: 44, reward: 20, damage: 2, flying: true, emp: true, size: 16, scale: 1,
-      dossier: { code: 'JINSHIN-MUSHI (M)', threat: 'CLASSE III', color: '#ef4444', traits: 'Voador • Pulso EMP (Atordoa Torres)', weakness: 'Mothra e Shimo', lore: 'Parasita voador alimentado por radiação capaz de emitir pulsos eletromagnéticos que paralisam defesas próximas.' },
+      id: 'muto_male', name: 'MUTO Macho', hp: 108, speed: 44, reward: 20, damage: 2, heroDmg: 20, flying: true, emp: true, size: 16, scale: 1,
+      dossier: { code: 'JINSHIN-MUSHI (M)', threat: 'CLASSE III', color: '#ef4444', traits: 'Voador • Pulso EMP (Atordoa Torres)', weakness: 'Bateria SAM (Stinger) e Cryo', lore: 'Parasita voador alimentado por radiação capaz de emitir pulsos eletromagnéticos que paralisam defesas próximas.' },
     },
     muto_female: {
-      id: 'muto_female', name: 'MUTO Fêmea', hp: 260, speed: 23, reward: 28, damage: 3, flying: false, armor: 0.15, size: 18, scale: 1.05,
-      dossier: { code: 'JINSHIN-MUSHI (F)', threat: 'CLASSE III', color: '#dc2626', traits: 'Blindagem 15% • Alta Vida', weakness: 'Kong, ORCA e Godzilla', lore: 'Colosso terrestre blindado que avança pesadamente protegendo os enxames menores.' },
+      id: 'muto_female', name: 'MUTO Fêmea', hp: 245, speed: 23, reward: 28, damage: 3, heroDmg: 28, flying: false, armor: 0.22, size: 18, scale: 1.05,
+      dossier: { code: 'JINSHIN-MUSHI (F)', threat: 'CLASSE III', color: '#dc2626', traits: 'Blindagem 22% • Alta Vida', weakness: 'Bunker Railgun (Ignora Armadura)', lore: 'Colosso terrestre blindado que avança pesadamente protegendo os enxames menores.' },
     },
     rodan: {
-      id: 'rodan', name: 'Rodan', hp: 210, speed: 52, reward: 35, damage: 3, flying: true, fireTrail: true, size: 18, scale: 1.1,
-      dossier: { code: 'TITANUS RODAN', threat: 'CLASSE IV', color: '#f97316', traits: 'Voador Supersônico • Rastro Vulcânico', weakness: 'Shimo (Gelo) + Mothra', lore: 'O Demônio de Fogo nascido do vulcão Isla de Mara. Sua velocidade extrema exige congelamento imediato.' },
+      id: 'rodan', name: 'Rodan', hp: 195, speed: 52, reward: 35, damage: 3, heroDmg: 30, flying: true, fireTrail: true, size: 18, scale: 1.1,
+      dossier: { code: 'TITANUS RODAN', threat: 'CLASSE IV', color: '#f97316', traits: 'Voador Supersônico • Rastro Vulcânico', weakness: 'SAM Caça-Titã + Cryo-32', lore: 'O Demônio de Fogo nascido do vulcão Isla de Mara. Sua velocidade extrema exige congelamento e mísseis SAM.' },
     },
     skar_king: {
-      id: 'skar_king', name: 'Skar King', hp: 420, speed: 34, reward: 48, damage: 4, flying: false, size: 18, scale: 1.12,
-      dossier: { code: 'TIRANO DA TERRA OCA', threat: 'CLASSE IV', color: '#ef4444', traits: 'Ágil • Resistente • Chicote de Ossos', weakness: 'Kong e Godzilla Evoluído', lore: 'Líder cruel dos Grandes Símios exilados nas profundezas da Terra Oca, mestre em combate brutal.' },
+      id: 'skar_king', name: 'Skar King', hp: 390, speed: 34, reward: 48, damage: 4, heroDmg: 38, flying: false, size: 18, scale: 1.12,
+      dossier: { code: 'TIRANO DA TERRA OCA', threat: 'CLASSE IV', color: '#ef4444', traits: 'Ágil • Forte contra Heróis', weakness: 'Kong + Cryo Quebra-Gelo + Railgun', lore: 'Líder cruel dos Grandes Símios exilados nas profundezas da Terra Oca, mestre em combate brutal.' },
     },
     destoroyah_agg: {
-      id: 'destoroyah_agg', name: 'Destoroyah Agregado', hp: 195, speed: 48, reward: 24, damage: 2, flying: false, size: 16, scale: 1,
-      dossier: { code: 'MICRO-OXYGEN AGREGADO', threat: 'CLASSE IV', color: '#db2777', traits: 'Enxame Veloz • Gerado por Destoroyah', weakness: 'Shimo (Congela) e Sopro Atômico', lore: 'Colônias crustáceas mutantes nascidas do Destruidor de Oxigênio. Emergem em bando quando Destoroyah sofre dano crítico.' },
+      id: 'destoroyah_agg', name: 'Destoroyah Agregado', hp: 180, speed: 48, reward: 24, damage: 2, heroDmg: 24, flying: false, size: 16, scale: 1,
+      dossier: { code: 'MICRO-OXYGEN AGREGADO', threat: 'CLASSE IV', color: '#db2777', traits: 'Enxame Veloz • Gerado por Destoroyah', weakness: 'ORCA Salva Dupla e Shimo', lore: 'Colônias crustáceas mutantes nascidas do Destruidor de Oxigênio. Emergem quando Destoroyah sofre dano crítico.' },
     },
     gigan: {
-      id: 'gigan', name: 'GIGAN', hp: 1050, speed: 36, reward: 135, damage: 6, flying: false, boss: true, giganLaser: true, armor: 0.15, size: 32, scale: 1.18,
-      dossier: { code: 'CYBER-KAIJU GIGAN', threat: 'CLASSE V • MINI-CHEFE', color: '#14b8a6', traits: 'Colossal • Serra Abdominal • Visor Laser', weakness: 'Shimo (Congelamento) + Kong', lore: 'Assassino cibernético alienígena equipado com foices cromadas, serra abdominal giratória e visor laser que desativa torres.' },
+      id: 'gigan', name: 'GIGAN', hp: 980, speed: 35, reward: 140, damage: 6, heroDmg: 52, flying: false, boss: true, giganLaser: true, armor: 0.18, size: 32, scale: 1.18,
+      dossier: { code: 'CYBER-KAIJU GIGAN', threat: 'CLASSE V • MINI-CHEFE', color: '#14b8a6', traits: 'Colossal • Serra Abdominal • Visor Laser', weakness: 'Cryo Zero Absoluto + Railgun', lore: 'Assassino cibernético alienígena equipado com foices cromadas, serra abdominal giratória e visor laser que desativa torres.' },
     },
     mechagodzilla: {
-      id: 'mechagodzilla', name: 'MECHAGODZILLA', hp: 1450, speed: 20, reward: 160, damage: 8, flying: false, boss: true, emp: true, armor: 0.2, size: 36, scale: 1.2,
-      dossier: { code: 'APEX MECHA-01', threat: 'CLASSE V • CHEFE', color: '#cbd5e1', traits: 'Titã Blindado 20% • Proton Scream (Atordoa)', weakness: 'Godzilla + Kong + USS Argo', lore: 'Construído pela Apex Cybernetics com a rede neural de Ghidorah. Dispara rajadas Proton Scream capazes de paralisar defesas.' },
+      id: 'mechagodzilla', name: 'MECHAGODZILLA', hp: 1350, speed: 20, reward: 165, damage: 8, heroDmg: 62, flying: false, boss: true, emp: true, armor: 0.25, size: 36, scale: 1.2,
+      dossier: { code: 'APEX MECHA-01', threat: 'CLASSE V • CHEFE', color: '#cbd5e1', traits: 'Blindagem 25% • Proton Scream (Atordoa)', weakness: 'Railgun Perfurante + Godzilla/Kong', lore: 'Construído pela Apex Cybernetics com a rede neural de Ghidorah. Dispara rajadas Proton Scream capazes de paralisar defesas.' },
     },
     ghidorah: {
-      id: 'ghidorah', name: 'KING GHIDORAH (MONSTRO ZERO)', hp: 3200, speed: 17, reward: 320, damage: 15, flying: true, boss: true, regen: 18, size: 48, scale: 1.2,
-      dossier: { code: 'MONSTRO ZERO', threat: 'CLASSE ÔMEGA • CHEFE', color: '#f59e0b', traits: 'Colossal Voador • 3 Cabeças • Tempestade & Regeneração', weakness: 'Mothra + Godzilla Evoluído + Shimo', lore: 'Dragão tricéfalo extraterrestre que carrega tempestades categoria 6. Regenera ferimentos se não receber fogo concentrado.' },
+      id: 'ghidorah', name: 'KING GHIDORAH (MONSTRO ZERO)', hp: 2900, speed: 17, reward: 320, damage: 15, heroDmg: 75, flying: true, boss: true, regen: 18, size: 48, scale: 1.2,
+      dossier: { code: 'MONSTRO ZERO', threat: 'CLASSE ÔMEGA • CHEFE', color: '#f59e0b', traits: 'Colossal Voador • 3 Cabeças • Regeneração', weakness: 'SAM Caça-Titã (Anula Cura) + Maser Foco', lore: 'Dragão tricéfalo extraterrestre que carrega tempestades categoria 6. Use SAM Caça-Titã para bloquear sua regeneração!' },
     },
     destoroyah: {
-      id: 'destoroyah', name: 'DESTOROYAH (FORMA FINAL)', hp: 5200, speed: 16, reward: 500, damage: 20, flying: true, boss: true, armor: 0.22, microOxygen: true, splitOnHalf: true, size: 48, scale: 1.25,
-      dossier: { code: 'DEMÔNIO DO MICRO-OXIGÊNIO', threat: 'CLASSE ÔMEGA+ • CHEFE FINAL', color: '#f43f5e', traits: 'Colossal • Blindagem 22% • Aura Micro-Oxigênio • Divide aos 50% HP', weakness: 'Shimo (Frio Extremo) + Godzilla Evoluído + USS Argo', lore: 'A encarnação viva do Destruidor de Oxigênio de 1954. Pulsa energia destrutiva em torres e libera Destoroyah Agregados ao atingir metade da vida.' },
+      id: 'destoroyah', name: 'DESTOROYAH (FORMA FINAL)', hp: 4600, speed: 16, reward: 500, damage: 20, heroDmg: 90, flying: true, boss: true, armor: 0.24, microOxygen: true, splitOnHalf: true, size: 48, scale: 1.25,
+      dossier: { code: 'DEMÔNIO DO MICRO-OXIGÊNIO', threat: 'CLASSE ÔMEGA+ • CHEFE FINAL', color: '#f43f5e', traits: 'Colossal • Blindagem 24% • Aura Micro-O₂ • Divide aos 50% HP', weakness: 'Railgun + Cryo Quebra-Gelo + Habilidade do Titã', lore: 'A encarnação viva do Destruidor de Oxigênio de 1954. Pulsa energia destrutiva em torres e libera Agregados ao atingir metade da vida.' },
     },
   };
 
@@ -236,100 +481,39 @@
   // ==================== 3 VISUALLY RICH MONSTERVERSE MAPS ====================
   MKD.MAPS = [
     {
-      id: 'tokyo',
-      name: 'Baía de Tóquio',
-      subtitle: 'Noite Neon • Dificuldade: Normal',
-      startEnergy: 185,
-      startLives: 20,
-      theme: {
-        bg: '#0b1220',
-        ground1: '#1a2538',
-        ground2: '#141d2e',
-        path1: '#2d3748',
-        path2: '#374151',
-        pathBorder: '#0ea5e9',
-        water: '#082f49',
-        waterHi: '#0284c7',
-        accent: '#38bdf8',
-      },
-      waypoints: [
-        [0, 2], [5, 2], [5, 8], [10, 8], [10, 2], [15, 2], [15, 6], [19, 6],
-      ],
-      waterTiles: [
-        [0, 9], [1, 9], [2, 9], [3, 9], [0, 10], [1, 10], [2, 10], [3, 10], [4, 10],
-        [16, 9], [17, 9], [18, 9], [19, 9], [16, 10], [17, 10], [18, 10], [19, 10],
-      ],
+      id: 'tokyo', name: 'Baía de Tóquio', subtitle: 'Noite Neon • Dificuldade: Normal', startEnergy: 190, startLives: 20,
+      theme: { bg: '#0b1220', ground1: '#1a2538', ground2: '#141d2e', path1: '#2d3748', path2: '#374151', pathBorder: '#0ea5e9', water: '#082f49', waterHi: '#0284c7', accent: '#38bdf8' },
+      waypoints: [[0,2],[5,2],[5,8],[10,8],[10,2],[15,2],[15,6],[19,6]],
+      heroSpawn: [10, 5],
+      waterTiles: [[0,9],[1,9],[2,9],[3,9],[0,10],[1,10],[2,10],[3,10],[4,10],[16,9],[17,9],[18,9],[19,9],[16,10],[17,10],[18,10],[19,10]],
       decor: [
-        { type: 'tokyo_tower', c: 17, r: 0 },
-        { type: 'helipad', c: 7, r: 0 },
-        { type: 'billboard', c: 12, r: 0 },
-        { type: 'building', c: 1, r: 0 }, { type: 'building', c: 2, r: 0 },
-        { type: 'building', c: 18, r: 1 }, { type: 'billboard', c: 7, r: 4 },
-        { type: 'building', c: 12, r: 5 }, { type: 'helipad', c: 2, r: 5 },
-        { type: 'building', c: 17, r: 8 }, { type: 'rubble', c: 12, r: 9 },
-        { type: 'park', c: 8, r: 10 }, { type: 'rubble', c: 1, r: 4 },
+        { type: 'tokyo_tower', c: 17, r: 0 }, { type: 'helipad', c: 7, r: 0 }, { type: 'billboard', c: 12, r: 0 },
+        { type: 'building', c: 1, r: 0 }, { type: 'building', c: 2, r: 0 }, { type: 'building', c: 18, r: 1 },
+        { type: 'billboard', c: 7, r: 4 }, { type: 'building', c: 12, r: 5 }, { type: 'helipad', c: 2, r: 5 },
+        { type: 'building', c: 17, r: 8 }, { type: 'rubble', c: 12, r: 9 }, { type: 'park', c: 8, r: 10 }, { type: 'rubble', c: 1, r: 4 },
       ],
     },
     {
-      id: 'skull',
-      name: 'Ilha da Caveira',
-      subtitle: 'Selva Tempestuosa • Dificuldade: Difícil',
-      startEnergy: 195,
-      startLives: 18,
-      theme: {
-        bg: '#08180e',
-        ground1: '#143321',
-        ground2: '#1a3f28',
-        path1: '#4d3623',
-        path2: '#5c422c',
-        pathBorder: '#785a40',
-        water: '#0c3b3a',
-        waterHi: '#14b8a6',
-        accent: '#22c55e',
-      },
-      waypoints: [
-        [0, 5], [3, 5], [3, 2], [9, 2], [9, 9], [14, 9], [14, 4], [19, 4],
-      ],
-      waterTiles: [
-        [0, 0], [1, 0], [0, 1], [17, 8], [18, 8], [19, 8], [17, 9], [18, 9], [19, 9], [18, 10], [19, 10],
-      ],
+      id: 'skull', name: 'Ilha da Caveira', subtitle: 'Selva Tempestuosa • Dificuldade: Difícil', startEnergy: 205, startLives: 18,
+      theme: { bg: '#08180e', ground1: '#143321', ground2: '#1a3f28', path1: '#4d3623', path2: '#5c422c', pathBorder: '#785a40', water: '#0c3b3a', waterHi: '#14b8a6', accent: '#22c55e' },
+      waypoints: [[0,5],[3,5],[3,2],[9,2],[9,9],[14,9],[14,4],[19,4]],
+      heroSpawn: [9, 5],
+      waterTiles: [[0,0],[1,0],[0,1],[17,8],[18,8],[19,8],[17,9],[18,9],[19,9],[18,10],[19,10]],
       decor: [
-        { type: 'skull', c: 6, r: 5 }, { type: 'skull', c: 12, r: 2 },
-        { type: 'totem', c: 5, r: 0 }, { type: 'totem', c: 12, r: 6 },
-        { type: 'ruins', c: 16, r: 1 }, { type: 'ruins', c: 1, r: 8 },
-        { type: 'tree', c: 1, r: 2 }, { type: 'tree', c: 11, r: 0 },
-        { type: 'tree', c: 5, r: 8 }, { type: 'tree', c: 6, r: 9 },
-        { type: 'tree', c: 16, r: 6 }, { type: 'bones', c: 7, r: 7 },
+        { type: 'skull', c: 6, r: 5 }, { type: 'skull', c: 12, r: 2 }, { type: 'totem', c: 5, r: 0 }, { type: 'totem', c: 12, r: 6 },
+        { type: 'ruins', c: 16, r: 1 }, { type: 'ruins', c: 1, r: 8 }, { type: 'tree', c: 1, r: 2 }, { type: 'tree', c: 11, r: 0 },
+        { type: 'tree', c: 5, r: 8 }, { type: 'tree', c: 6, r: 9 }, { type: 'tree', c: 16, r: 6 }, { type: 'bones', c: 7, r: 7 },
       ],
     },
     {
-      id: 'hollow',
-      name: 'Terra Oca',
-      subtitle: 'Cristais de Energia • Dificuldade: Titã',
-      startEnergy: 215,
-      startLives: 16,
-      theme: {
-        bg: '#100820',
-        ground1: '#1d1336',
-        ground2: '#251845',
-        path1: '#352059',
-        path2: '#442870',
-        pathBorder: '#e879f9',
-        water: '#0c3b66',
-        waterHi: '#38bdf8',
-        accent: '#f472b6',
-      },
-      waypoints: [
-        [0, 1], [4, 1], [4, 5], [1, 5], [1, 9], [8, 9], [8, 3], [13, 3], [13, 8], [17, 8], [17, 5], [19, 5],
-      ],
-      waterTiles: [
-        [10, 0], [11, 0], [12, 0], [11, 1], [15, 0], [16, 0], [16, 1],
-      ],
+      id: 'hollow', name: 'Terra Oca', subtitle: 'Cristais de Energia • Dificuldade: Titã', startEnergy: 225, startLives: 16,
+      theme: { bg: '#100820', ground1: '#1d1336', ground2: '#251845', path1: '#352059', path2: '#442870', pathBorder: '#e879f9', water: '#0c3b66', waterHi: '#38bdf8', accent: '#f472b6' },
+      waypoints: [[0,1],[4,1],[4,5],[1,5],[1,9],[8,9],[8,3],[13,3],[13,8],[17,8],[17,5],[19,5]],
+      heroSpawn: [8, 6],
+      waterTiles: [[10,0],[11,0],[12,0],[11,1],[15,0],[16,0],[16,1]],
       decor: [
-        { type: 'monolith', c: 6, r: 1 }, { type: 'monolith', c: 10, r: 6 },
-        { type: 'crystal', c: 5, r: 7 }, { type: 'crystal', c: 15, r: 4 },
-        { type: 'crystal', c: 18, r: 2 }, { type: 'crystal', c: 2, r: 3 },
-        { type: 'crystal_pink', c: 11, r: 9 }, { type: 'crystal_pink', c: 18, r: 9 },
+        { type: 'monolith', c: 6, r: 1 }, { type: 'monolith', c: 10, r: 6 }, { type: 'crystal', c: 5, r: 7 }, { type: 'crystal', c: 15, r: 4 },
+        { type: 'crystal', c: 18, r: 2 }, { type: 'crystal', c: 2, r: 3 }, { type: 'crystal_pink', c: 11, r: 9 }, { type: 'crystal_pink', c: 18, r: 9 },
         { type: 'rune_stone', c: 6, r: 5 }, { type: 'rune_stone', c: 15, r: 6 },
       ],
     },
@@ -365,7 +549,6 @@
     let seed = mapDef.id.charCodeAt(0) * 997 + 13;
     const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 
-    // 1. Base Terrain, Roads & Water
     for (let r = 0; r < MKD.ROWS; r++) {
       for (let c = 0; c < MKD.COLS; c++) {
         const x = c * T, y = r * T, cell = grid[r][c];
@@ -375,145 +558,79 @@
         const rtPath = c < MKD.COLS - 1 && grid[r][c + 1] === 1;
 
         if (cell === 1) {
-          // Road / Kaiju Path
           ctx.fillStyle = (r + c) % 2 === 0 ? th.path1 : th.path2;
           ctx.fillRect(x, y, T, T);
-
-          // Richer texture dithering & wear
           for (let i = 0; i < 10; i++) {
             ctx.fillStyle = i % 2 === 0 ? 'rgba(0,0,0,0.24)' : 'rgba(255,255,255,0.06)';
             ctx.fillRect(x + 2 + Math.floor(rand() * (T - 4)), y + 2 + Math.floor(rand() * (T - 4)), 2, 1);
           }
-
           if (mapDef.id === 'tokyo') {
-            // Directional asphalt lane markings & crosswalks at corners
             const isCorner = (upPath || dnPath) && (lfPath || rtPath);
             if (isCorner) {
               ctx.fillStyle = 'rgba(226,232,240,0.35)';
               for (let z = 4; z < 20; z += 4) ctx.fillRect(x + z, y + 4, 2, 16);
             } else if (lfPath || rtPath) {
-              ctx.fillStyle = '#eab308';
-              ctx.fillRect(x + 3, y + 11, 6, 2);
-              ctx.fillRect(x + 15, y + 11, 6, 2);
+              ctx.fillStyle = '#eab308'; ctx.fillRect(x + 3, y + 11, 6, 2); ctx.fillRect(x + 15, y + 11, 6, 2);
             } else {
-              ctx.fillStyle = '#eab308';
-              ctx.fillRect(x + 11, y + 3, 2, 6);
-              ctx.fillRect(x + 11, y + 15, 2, 6);
+              ctx.fillStyle = '#eab308'; ctx.fillRect(x + 11, y + 3, 2, 6); ctx.fillRect(x + 11, y + 15, 2, 6);
             }
-            // Curbs + neon tactical perimeter edge lights
             ctx.fillStyle = '#0f172a';
             if (!upPath) ctx.fillRect(x, y, T, 2);
             if (!dnPath) ctx.fillRect(x, y + T - 2, T, 2);
             if (!lfPath) ctx.fillRect(x, y, 2, T);
             if (!rtPath) ctx.fillRect(x + T - 2, y, 2, T);
           } else if (mapDef.id === 'skull') {
-            // Muddy prehistoric trail with stones, mossy edges & giant claw tracks
-            ctx.fillStyle = '#3b2617';
-            ctx.fillRect(x + 5, y + 7, 3, 2);
-            ctx.fillRect(x + 14, y + 15, 4, 2);
+            ctx.fillStyle = '#3b2617'; ctx.fillRect(x + 5, y + 7, 3, 2); ctx.fillRect(x + 14, y + 15, 4, 2);
             if ((r + c) % 3 === 0) {
-              // Giant Kaiju footprint depression
               ctx.fillStyle = 'rgba(0,0,0,0.32)';
-              ctx.fillRect(x + 8, y + 9, 7, 6);
-              ctx.fillRect(x + 7, y + 7, 2, 2);
-              ctx.fillRect(x + 11, y + 6, 2, 2);
-              ctx.fillRect(x + 14, y + 7, 2, 2);
+              ctx.fillRect(x + 8, y + 9, 7, 6); ctx.fillRect(x + 7, y + 7, 2, 2); ctx.fillRect(x + 11, y + 6, 2, 2); ctx.fillRect(x + 14, y + 7, 2, 2);
             }
-            // Mossy foliage overhanging road edges
             ctx.fillStyle = '#15803d';
             if (!upPath) { ctx.fillRect(x + 2, y, 5, 2); ctx.fillRect(x + 14, y, 6, 2); }
             if (!dnPath) { ctx.fillRect(x + 4, y + T - 2, 7, 2); ctx.fillRect(x + 16, y + T - 2, 5, 2); }
           } else if (mapDef.id === 'hollow') {
-            // Ancient Titan carved stone causeway with glowing cyan/magenta runes!
-            ctx.fillStyle = 'rgba(15,10,30,0.45)';
-            ctx.fillRect(x, y + 12, T, 1);
-            ctx.fillRect(x + 12, y, 1, T);
+            ctx.fillStyle = 'rgba(15,10,30,0.45)'; ctx.fillRect(x, y + 12, T, 1); ctx.fillRect(x + 12, y, 1, T);
             ctx.fillStyle = (r + c) % 2 === 0 ? 'rgba(56,189,248,0.45)' : 'rgba(244,114,182,0.45)';
-            ctx.fillRect(x + 9, y + 9, 6, 6);
-            ctx.fillStyle = '#1d1336';
-            ctx.fillRect(x + 10, y + 10, 4, 4);
-            ctx.fillStyle = '#fbcfe8';
-            ctx.fillRect(x + 11, y + 11, 2, 2);
+            ctx.fillRect(x + 9, y + 9, 6, 6); ctx.fillStyle = '#1d1336'; ctx.fillRect(x + 10, y + 10, 4, 4); ctx.fillStyle = '#fbcfe8'; ctx.fillRect(x + 11, y + 11, 2, 2);
           }
-
-          // Crisp glowing path borders
           ctx.fillStyle = th.pathBorder;
           if (!upPath) ctx.fillRect(x, y, T, 1);
           if (!dnPath) ctx.fillRect(x, y + T - 1, T, 1);
           if (!lfPath) ctx.fillRect(x, y, 1, T);
           if (!rtPath) ctx.fillRect(x + T - 1, y, 1, T);
         } else if (cell === 2) {
-          // Rich Water / Swamp / Energy River
-          ctx.fillStyle = th.water;
-          ctx.fillRect(x, y, T, T);
-          // Depth bands
-          ctx.fillStyle = 'rgba(0,0,0,0.22)';
-          ctx.fillRect(x, y, T, 3);
+          ctx.fillStyle = th.water; ctx.fillRect(x, y, T, T);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(x, y, T, 3);
           ctx.fillStyle = th.waterHi;
-          ctx.fillRect(x + 3, y + 6, 7, 1);
-          ctx.fillRect(x + 12, y + 13, 8, 1);
-          ctx.fillRect(x + 5, y + 19, 6, 1);
-          // Map-specific water props (neon dock reflection / lily pads / energy eddies)
+          ctx.fillRect(x + 3, y + 6, 7, 1); ctx.fillRect(x + 12, y + 13, 8, 1); ctx.fillRect(x + 5, y + 19, 6, 1);
           if (mapDef.id === 'tokyo') {
-            // Wooden/steel harbor pier edge on top water row
-            if (r > 0 && grid[r - 1][c] !== 2) {
-              ctx.fillStyle = '#334155'; ctx.fillRect(x, y, T, 3);
-              ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + 2, y + 1, 4, 1); ctx.fillRect(x + 14, y + 1, 4, 1);
-            }
-            if ((r + c) % 3 === 0) {
-              ctx.fillStyle = 'rgba(244,114,182,0.35)'; ctx.fillRect(x + 8, y + 10, 6, 2);
-            }
+            if (r > 0 && grid[r - 1][c] !== 2) { ctx.fillStyle = '#334155'; ctx.fillRect(x, y, T, 3); ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + 2, y + 1, 4, 1); ctx.fillRect(x + 14, y + 1, 4, 1); }
+            if ((r + c) % 3 === 0) { ctx.fillStyle = 'rgba(244,114,182,0.35)'; ctx.fillRect(x + 8, y + 10, 6, 2); }
           } else if (mapDef.id === 'skull' && rand() > 0.45) {
-            // Swamp lily pads & tiny lotus blossom
-            ctx.fillStyle = '#15803d'; ctx.fillRect(x + 6, y + 9, 6, 5);
-            ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 7, y + 10, 4, 3);
-            ctx.fillStyle = th.water; ctx.fillRect(x + 10, y + 11, 2, 1);
+            ctx.fillStyle = '#15803d'; ctx.fillRect(x + 6, y + 9, 6, 5); ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 7, y + 10, 4, 3); ctx.fillStyle = th.water; ctx.fillRect(x + 10, y + 11, 2, 1);
             if (rand() > 0.5) { ctx.fillStyle = '#f472b6'; ctx.fillRect(x + 8, y + 10, 2, 2); }
           } else if (mapDef.id === 'hollow') {
-            ctx.fillStyle = 'rgba(165,243,252,0.45)';
-            ctx.fillRect(x + 4, y + 10, 12, 2);
-            ctx.fillStyle = 'rgba(244,114,182,0.35)';
-            ctx.fillRect(x + 8, y + 16, 10, 1);
+            ctx.fillStyle = 'rgba(165,243,252,0.45)'; ctx.fillRect(x + 4, y + 10, 12, 2); ctx.fillStyle = 'rgba(244,114,182,0.35)'; ctx.fillRect(x + 8, y + 16, 10, 1);
           }
         } else {
-          // Rich Buildable Ground Tiles (subtle texture + clear buildable corners)
-          ctx.fillStyle = (r + c) % 2 === 0 ? th.ground1 : th.ground2;
-          ctx.fillRect(x, y, T, T);
-
-          // Ground micro-details
+          ctx.fillStyle = (r + c) % 2 === 0 ? th.ground1 : th.ground2; ctx.fillRect(x, y, T, T);
           if (mapDef.id === 'tokyo') {
-            // Concrete city plaza blocks & subtle sidewalk tiles
-            ctx.fillStyle = 'rgba(255,255,255,0.035)';
-            ctx.fillRect(x, y, T, 1); ctx.fillRect(x, y, 1, T);
-            ctx.fillStyle = 'rgba(0,0,0,0.22)';
-            for (let i = 0; i < 4; i++) ctx.fillRect(x + 3 + Math.floor(rand() * 17), y + 3 + Math.floor(rand() * 17), 2, 1);
-            // Tiny street lamp glow next to road
+            ctx.fillStyle = 'rgba(255,255,255,0.035)'; ctx.fillRect(x, y, T, 1); ctx.fillRect(x, y, 1, T);
+            ctx.fillStyle = 'rgba(0,0,0,0.22)'; for (let i = 0; i < 4; i++) ctx.fillRect(x + 3 + Math.floor(rand() * 17), y + 3 + Math.floor(rand() * 17), 2, 1);
             if ((upPath || dnPath) && c % 3 === 1 && cell === 0) {
-              ctx.fillStyle = 'rgba(56,189,248,0.18)';
-              ctx.fillRect(x + 8, y + (upPath ? 1 : 17), 8, 5);
-              ctx.fillStyle = '#a5f3fc';
-              ctx.fillRect(x + 11, y + (upPath ? 2 : 19), 2, 2);
+              ctx.fillStyle = 'rgba(56,189,248,0.18)'; ctx.fillRect(x + 8, y + (upPath ? 1 : 17), 8, 5);
+              ctx.fillStyle = '#a5f3fc'; ctx.fillRect(x + 11, y + (upPath ? 2 : 19), 2, 2);
             }
           } else if (mapDef.id === 'skull') {
-            // Rich jungle grass tufts & wildflowers
-            ctx.fillStyle = '#15803d';
-            for (let i = 0; i < 5; i++) ctx.fillRect(x + 2 + Math.floor(rand() * 18), y + 2 + Math.floor(rand() * 18), 2, 2);
-            ctx.fillStyle = '#22c55e';
-            ctx.fillRect(x + 4 + Math.floor(rand() * 14), y + 4 + Math.floor(rand() * 14), 1, 2);
-            if (rand() > 0.72) {
-              ctx.fillStyle = rand() > 0.5 ? '#fde047' : '#f97316';
-              ctx.fillRect(x + 5 + Math.floor(rand() * 12), y + 5 + Math.floor(rand() * 12), 2, 2);
-            }
+            ctx.fillStyle = '#15803d'; for (let i = 0; i < 5; i++) ctx.fillRect(x + 2 + Math.floor(rand() * 18), y + 2 + Math.floor(rand() * 18), 2, 2);
+            ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 4 + Math.floor(rand() * 14), y + 4 + Math.floor(rand() * 14), 1, 2);
+            if (rand() > 0.72) { ctx.fillStyle = rand() > 0.5 ? '#fde047' : '#f97316'; ctx.fillRect(x + 5 + Math.floor(rand() * 12), y + 5 + Math.floor(rand() * 12), 2, 2); }
           } else if (mapDef.id === 'hollow') {
-            // Obsidian basalt slabs with glowing mineral flecks
-            ctx.fillStyle = 'rgba(139,92,246,0.12)';
-            ctx.fillRect(x + 2, y + 2, T - 4, 1);
+            ctx.fillStyle = 'rgba(139,92,246,0.12)'; ctx.fillRect(x + 2, y + 2, T - 4, 1);
             ctx.fillStyle = rand() > 0.5 ? 'rgba(56,189,248,0.35)' : 'rgba(244,114,182,0.35)';
             ctx.fillRect(x + 4 + Math.floor(rand() * 16), y + 4 + Math.floor(rand() * 16), 2, 1);
             ctx.fillRect(x + 4 + Math.floor(rand() * 16), y + 4 + Math.floor(rand() * 16), 1, 2);
           }
-
-          // Crisp buildable tactical bracket markers in corners
           if (cell === 0) {
             ctx.fillStyle = 'rgba(255,255,255,0.09)';
             ctx.fillRect(x + 2, y + 2, 3, 1); ctx.fillRect(x + 2, y + 2, 1, 3);
@@ -523,163 +640,78 @@
       }
     }
 
-    // 2. Detailed Multi-Tone Landmarks & Environmental Props
     for (const d of mapDef.decor || []) {
       const x = d.c * T, y = d.r * T;
-      // Drop shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(x + 3, y + 19, 20, 4);
-
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x + 3, y + 19, 20, 4);
       if (d.type === 'building') {
-        // Multi-story Neon Skyscraper with rooftop AC units & lit windows
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 1, 20, 21);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(x + 3, y + 2, 18, 19);
-        ctx.fillStyle = '#475569'; ctx.fillRect(x + 3, y + 2, 18, 5); // rooftop
-        ctx.fillStyle = '#334155'; ctx.fillRect(x + 5, y + 3, 5, 3); // AC box
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(x + 17, y + 3, 2, 2); // beacon
-        for (let wy = 9; wy <= 17; wy += 4) {
-          for (let wx = 5; wx <= 16; wx += 4) {
-            const pick = rand();
-            ctx.fillStyle = pick > 0.65 ? '#38bdf8' : (pick > 0.35 ? '#fde047' : (pick > 0.15 ? '#f472b6' : '#0f172a'));
-            ctx.fillRect(x + wx, y + wy, 2, 2);
-          }
-        }
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 1, 20, 21); ctx.fillStyle = '#1e293b'; ctx.fillRect(x + 3, y + 2, 18, 19);
+        ctx.fillStyle = '#475569'; ctx.fillRect(x + 3, y + 2, 18, 5); ctx.fillStyle = '#334155'; ctx.fillRect(x + 5, y + 3, 5, 3); ctx.fillStyle = '#ef4444'; ctx.fillRect(x + 17, y + 3, 2, 2);
+        for (let wy = 9; wy <= 17; wy += 4) for (let wx = 5; wx <= 16; wx += 4) { const p = rand(); ctx.fillStyle = p > 0.65 ? '#38bdf8' : (p > 0.35 ? '#fde047' : (p > 0.15 ? '#f472b6' : '#0f172a')); ctx.fillRect(x + wx, y + wy, 2, 2); }
       } else if (d.type === 'helipad') {
-        // Monarch Rooftop Helipad Building ('H' pad)
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 1, y + 1, 22, 21);
-        ctx.fillStyle = '#334155'; ctx.fillRect(x + 2, y + 2, 20, 19);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(x + 4, y + 4, 16, 14);
-        ctx.fillStyle = '#eab308';
-        ctx.fillRect(x + 5, y + 5, 14, 1); ctx.fillRect(x + 5, y + 16, 14, 1);
-        ctx.fillRect(x + 5, y + 5, 1, 12); ctx.fillRect(x + 18, y + 5, 1, 12);
-        // 'H' emblem
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(x + 9, y + 7, 2, 8); ctx.fillRect(x + 13, y + 7, 2, 8); ctx.fillRect(x + 9, y + 10, 6, 2);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 1, y + 1, 22, 21); ctx.fillStyle = '#334155'; ctx.fillRect(x + 2, y + 2, 20, 19); ctx.fillStyle = '#1e293b'; ctx.fillRect(x + 4, y + 4, 16, 14);
+        ctx.fillStyle = '#eab308'; ctx.fillRect(x + 5, y + 5, 14, 1); ctx.fillRect(x + 5, y + 16, 14, 1); ctx.fillRect(x + 5, y + 5, 1, 12); ctx.fillRect(x + 18, y + 5, 1, 12);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 9, y + 7, 2, 8); ctx.fillRect(x + 13, y + 7, 2, 8); ctx.fillRect(x + 9, y + 10, 6, 2);
       } else if (d.type === 'billboard') {
-        // Cyberpunk Neon Sign Building
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 2, 20, 20);
-        ctx.fillStyle = '#1e293b'; ctx.fillRect(x + 3, y + 3, 18, 18);
-        // Glowing neon billboard screen
-        ctx.fillStyle = '#db2777'; ctx.fillRect(x + 4, y + 4, 16, 7);
-        ctx.fillStyle = '#fbcfe8'; ctx.fillRect(x + 6, y + 6, 5, 2); ctx.fillRect(x + 13, y + 6, 5, 2);
-        ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 5, y + 13, 14, 5);
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 7, y + 14, 10, 3);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 8, y + 15, 8, 1);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 2, 20, 20); ctx.fillStyle = '#1e293b'; ctx.fillRect(x + 3, y + 3, 18, 18);
+        ctx.fillStyle = '#db2777'; ctx.fillRect(x + 4, y + 4, 16, 7); ctx.fillStyle = '#fbcfe8'; ctx.fillRect(x + 6, y + 6, 5, 2); ctx.fillRect(x + 13, y + 6, 5, 2);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 5, y + 13, 14, 5); ctx.fillStyle = '#090b12'; ctx.fillRect(x + 7, y + 14, 10, 3); ctx.fillStyle = '#fde047'; ctx.fillRect(x + 8, y + 15, 8, 1);
       } else if (d.type === 'tokyo_tower') {
-        // Iconic Red-and-White Tokyo Tower Landmark!
-        ctx.fillStyle = '#090b12';
-        ctx.fillRect(x + 10, y + 1, 4, 7);
-        ctx.fillRect(x + 8, y + 7, 8, 7);
-        ctx.fillRect(x + 5, y + 13, 14, 9);
-        ctx.fillStyle = '#ef4444';
-        ctx.fillRect(x + 11, y + 2, 2, 5);
-        ctx.fillRect(x + 9, y + 10, 6, 4);
-        ctx.fillRect(x + 6, y + 17, 12, 4);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 9, y + 7, 6, 3);
-        ctx.fillRect(x + 7, y + 14, 10, 3);
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 9, y + 18, 6, 4); // base arch
-        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 11, y + 1, 2, 1); // spire tip
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 10, y + 1, 4, 7); ctx.fillRect(x + 8, y + 7, 8, 7); ctx.fillRect(x + 5, y + 13, 14, 9);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(x + 11, y + 2, 2, 5); ctx.fillRect(x + 9, y + 10, 6, 4); ctx.fillRect(x + 6, y + 17, 12, 4);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 9, y + 7, 6, 3); ctx.fillRect(x + 7, y + 14, 10, 3);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 9, y + 18, 6, 4); ctx.fillStyle = '#fde047'; ctx.fillRect(x + 11, y + 1, 2, 1);
       } else if (d.type === 'rubble') {
-        // Ruined Kaiju Battle Rubble + Tiny Wrecked Vehicle
         ctx.fillStyle = '#475569'; ctx.fillRect(x + 3, y + 12, 8, 7); ctx.fillRect(x + 12, y + 8, 9, 10);
         ctx.fillStyle = '#94a3b8'; ctx.fillRect(x + 4, y + 12, 5, 2); ctx.fillRect(x + 13, y + 9, 6, 2);
-        ctx.fillStyle = '#f97316'; ctx.fillRect(x + 14, y + 13, 3, 2); // smoldering embers
-        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 15, y + 13, 1, 1);
+        ctx.fillStyle = '#f97316'; ctx.fillRect(x + 14, y + 13, 3, 2); ctx.fillStyle = '#fde047'; ctx.fillRect(x + 15, y + 13, 1, 1);
       } else if (d.type === 'park') {
-        // City Park Trees & Glowing Fountain
-        ctx.fillStyle = '#14532d'; ctx.fillRect(x + 2, y + 2, 20, 20);
-        ctx.fillStyle = '#15803d'; ctx.fillRect(x + 3, y + 3, 8, 8); ctx.fillRect(x + 13, y + 12, 8, 8);
-        ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 4, y + 4, 5, 4);
-        ctx.fillStyle = '#0284c7'; ctx.fillRect(x + 12, y + 4, 7, 7);
-        ctx.fillStyle = '#a5f3fc'; ctx.fillRect(x + 14, y + 6, 3, 3);
+        ctx.fillStyle = '#14532d'; ctx.fillRect(x + 2, y + 2, 20, 20); ctx.fillStyle = '#15803d'; ctx.fillRect(x + 3, y + 3, 8, 8); ctx.fillRect(x + 13, y + 12, 8, 8);
+        ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 4, y + 4, 5, 4); ctx.fillStyle = '#0284c7'; ctx.fillRect(x + 12, y + 4, 7, 7); ctx.fillStyle = '#a5f3fc'; ctx.fillRect(x + 14, y + 6, 3, 3);
       } else if (d.type === 'tree') {
-        // Lush Multi-Tone Jungle Canopy Tree with Tropical Blossoms
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 9, y + 13, 6, 9);
-        ctx.fillStyle = '#6b3a1e'; ctx.fillRect(x + 10, y + 14, 4, 7);
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 3, 20, 13);
-        ctx.fillStyle = '#14532d'; ctx.fillRect(x + 3, y + 4, 18, 11);
-        ctx.fillStyle = '#15803d'; ctx.fillRect(x + 4, y + 5, 16, 8);
-        ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 5, y + 5, 11, 4);
-        ctx.fillStyle = '#86efac'; ctx.fillRect(x + 7, y + 6, 5, 2);
-        ctx.fillStyle = '#f97316'; ctx.fillRect(x + 15, y + 10, 2, 2);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 9, y + 13, 6, 9); ctx.fillStyle = '#6b3a1e'; ctx.fillRect(x + 10, y + 14, 4, 7);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 3, 20, 13); ctx.fillStyle = '#14532d'; ctx.fillRect(x + 3, y + 4, 18, 11);
+        ctx.fillStyle = '#15803d'; ctx.fillRect(x + 4, y + 5, 16, 8); ctx.fillStyle = '#22c55e'; ctx.fillRect(x + 5, y + 5, 11, 4); ctx.fillStyle = '#86efac'; ctx.fillRect(x + 7, y + 6, 5, 2); ctx.fillStyle = '#f97316'; ctx.fillRect(x + 15, y + 10, 2, 2);
       } else if (d.type === 'skull') {
-        // Giant Mossy Kong Ancestor Skull + Glowing Tribal Torches
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 3, y + 3, 18, 17);
-        ctx.fillStyle = '#a8a29e'; ctx.fillRect(x + 4, y + 4, 16, 12);
-        ctx.fillStyle = '#e7e5e4'; ctx.fillRect(x + 5, y + 5, 14, 9);
-        ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, y + 5, 11, 3);
-        // Moss patches
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 3, y + 3, 18, 17); ctx.fillStyle = '#a8a29e'; ctx.fillRect(x + 4, y + 4, 16, 12);
+        ctx.fillStyle = '#e7e5e4'; ctx.fillRect(x + 5, y + 5, 14, 9); ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 6, y + 5, 11, 3);
         ctx.fillStyle = '#15803d'; ctx.fillRect(x + 4, y + 4, 4, 3); ctx.fillRect(x + 15, y + 7, 3, 3);
-        // Eye sockets & fangs
-        ctx.fillStyle = '#090b12';
-        ctx.fillRect(x + 6, y + 9, 4, 4); ctx.fillRect(x + 14, y + 9, 4, 4);
-        ctx.fillRect(x + 11, y + 13, 2, 2);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 6, y + 9, 4, 4); ctx.fillRect(x + 14, y + 9, 4, 4); ctx.fillRect(x + 11, y + 13, 2, 2);
         ctx.fillRect(x + 6, y + 16, 2, 3); ctx.fillRect(x + 11, y + 16, 2, 3); ctx.fillRect(x + 16, y + 16, 2, 3);
-        // Faint golden firelight in eye socket
         ctx.fillStyle = '#f97316'; ctx.fillRect(x + 7, y + 11, 2, 1); ctx.fillRect(x + 15, y + 11, 2, 1);
       } else if (d.type === 'totem') {
-        // Iwi Tribe Carved Totem with Flaming Brazier
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 7, y + 3, 10, 19);
-        ctx.fillStyle = '#6b3a1e'; ctx.fillRect(x + 8, y + 4, 8, 17);
-        ctx.fillStyle = '#9a5b32'; ctx.fillRect(x + 9, y + 5, 6, 15);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 9, y + 8, 2, 2); ctx.fillRect(x + 13, y + 8, 2, 2);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(x + 9, y + 13, 6, 2);
-        ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 10, y + 16, 4, 2);
-        // Flame top
-        ctx.fillStyle = '#f97316'; ctx.fillRect(x + 9, y + 1, 6, 4);
-        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 10, y + 2, 4, 2);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 7, y + 3, 10, 19); ctx.fillStyle = '#6b3a1e'; ctx.fillRect(x + 8, y + 4, 8, 17); ctx.fillStyle = '#9a5b32'; ctx.fillRect(x + 9, y + 5, 6, 15);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(x + 9, y + 8, 2, 2); ctx.fillRect(x + 13, y + 8, 2, 2); ctx.fillStyle = '#ef4444'; ctx.fillRect(x + 9, y + 13, 6, 2); ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 10, y + 16, 4, 2);
+        ctx.fillStyle = '#f97316'; ctx.fillRect(x + 9, y + 1, 6, 4); ctx.fillStyle = '#fde047'; ctx.fillRect(x + 10, y + 2, 4, 2);
       } else if (d.type === 'ruins') {
-        // Ancient Overgrown Stone Temple Ruins
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 4, 20, 17);
-        ctx.fillStyle = '#475569'; ctx.fillRect(x + 3, y + 5, 18, 15);
-        ctx.fillStyle = '#64748b'; ctx.fillRect(x + 4, y + 6, 16, 4);
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 8, y + 11, 8, 9); // temple doorway
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 2, y + 4, 20, 17); ctx.fillStyle = '#475569'; ctx.fillRect(x + 3, y + 5, 18, 15);
+        ctx.fillStyle = '#64748b'; ctx.fillRect(x + 4, y + 6, 16, 4); ctx.fillStyle = '#090b12'; ctx.fillRect(x + 8, y + 11, 8, 9);
         ctx.fillStyle = '#15803d'; ctx.fillRect(x + 3, y + 5, 7, 3); ctx.fillRect(x + 15, y + 12, 5, 4);
       } else if (d.type === 'bones') {
-        // Giant Ribcage Fossil on Jungle Floor
-        ctx.fillStyle = '#d6d3d1';
-        ctx.fillRect(x + 4, y + 14, 16, 3);
+        ctx.fillStyle = '#d6d3d1'; ctx.fillRect(x + 4, y + 14, 16, 3);
         ctx.fillRect(x + 5, y + 6, 2, 9); ctx.fillRect(x + 10, y + 5, 2, 10); ctx.fillRect(x + 15, y + 7, 2, 8);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(x + 5, y + 6, 1, 5); ctx.fillRect(x + 10, y + 5, 1, 5);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, y + 6, 1, 5); ctx.fillRect(x + 10, y + 5, 1, 5);
       } else if (d.type === 'crystal' || d.type === 'crystal_pink') {
-        // Giant Luminous Hollow Earth Crystal Cluster with Ambient Glow
-        const mainC = d.type === 'crystal' ? '#0ea5e9' : '#db2777';
-        const hiC = d.type === 'crystal' ? '#a5f3fc' : '#fbcfe8';
-        const sideC = d.type === 'crystal' ? '#db2777' : '#38bdf8';
-        ctx.fillStyle = d.type === 'crystal' ? 'rgba(56,189,248,0.22)' : 'rgba(244,114,182,0.22)';
-        ctx.fillRect(x + 1, y + 1, 22, 22);
-        ctx.fillStyle = '#090b12';
-        ctx.fillRect(x + 8, y + 2, 8, 19); ctx.fillRect(x + 3, y + 9, 6, 12); ctx.fillRect(x + 15, y + 8, 6, 13);
-        ctx.fillStyle = mainC; ctx.fillRect(x + 9, y + 3, 6, 17);
-        ctx.fillStyle = hiC; ctx.fillRect(x + 10, y + 4, 2, 13); ctx.fillRect(x + 11, y + 3, 1, 3);
+        const mainC = d.type === 'crystal' ? '#0ea5e9' : '#db2777', hiC = d.type === 'crystal' ? '#a5f3fc' : '#fbcfe8', sideC = d.type === 'crystal' ? '#db2777' : '#38bdf8';
+        ctx.fillStyle = d.type === 'crystal' ? 'rgba(56,189,248,0.22)' : 'rgba(244,114,182,0.22)'; ctx.fillRect(x + 1, y + 1, 22, 22);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 8, y + 2, 8, 19); ctx.fillRect(x + 3, y + 9, 6, 12); ctx.fillRect(x + 15, y + 8, 6, 13);
+        ctx.fillStyle = mainC; ctx.fillRect(x + 9, y + 3, 6, 17); ctx.fillStyle = hiC; ctx.fillRect(x + 10, y + 4, 2, 13); ctx.fillRect(x + 11, y + 3, 1, 3);
         ctx.fillStyle = sideC; ctx.fillRect(x + 4, y + 10, 4, 10); ctx.fillRect(x + 16, y + 9, 4, 11);
         ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 5, y + 11, 1, 5); ctx.fillRect(x + 17, y + 10, 1, 5);
       } else if (d.type === 'monolith') {
-        // Ancient Titan Throne Obelisk with Glowing Cyan Axe Rune
         ctx.fillStyle = 'rgba(56,189,248,0.16)'; ctx.fillRect(x + 2, y + 1, 20, 22);
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 6, y + 2, 12, 20);
-        ctx.fillStyle = '#312e81'; ctx.fillRect(x + 7, y + 3, 10, 18);
-        ctx.fillStyle = '#4c1d95'; ctx.fillRect(x + 8, y + 4, 8, 16);
-        ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 11, y + 5, 2, 12); ctx.fillRect(x + 9, y + 7, 6, 3);
-        ctx.fillStyle = '#a5f3fc'; ctx.fillRect(x + 11, y + 6, 2, 4);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 6, y + 2, 12, 20); ctx.fillStyle = '#312e81'; ctx.fillRect(x + 7, y + 3, 10, 18); ctx.fillStyle = '#4c1d95'; ctx.fillRect(x + 8, y + 4, 8, 16);
+        ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 11, y + 5, 2, 12); ctx.fillRect(x + 9, y + 7, 6, 3); ctx.fillStyle = '#a5f3fc'; ctx.fillRect(x + 11, y + 6, 2, 4);
       } else if (d.type === 'rune_stone') {
-        // Carved Floating Runic Altar
-        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 4, y + 6, 16, 14);
-        ctx.fillStyle = '#3b245e'; ctx.fillRect(x + 5, y + 7, 14, 12);
-        ctx.fillStyle = '#e879f9'; ctx.fillRect(x + 7, y + 9, 10, 2); ctx.fillRect(x + 9, y + 13, 6, 2);
-        ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 11, y + 11, 2, 2);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(x + 4, y + 6, 16, 14); ctx.fillStyle = '#3b245e'; ctx.fillRect(x + 5, y + 7, 14, 12);
+        ctx.fillStyle = '#e879f9'; ctx.fillRect(x + 7, y + 9, 10, 2); ctx.fillRect(x + 9, y + 13, 6, 2); ctx.fillStyle = '#38bdf8'; ctx.fillRect(x + 11, y + 11, 2, 2);
       }
     }
 
-    // 3. Kaiju Breach Portal base at waypoint[0]
     const sp = mapDef.waypoints[0];
     ctx.fillStyle = 'rgba(239,68,68,0.38)'; ctx.fillRect(sp[0] * T, sp[1] * T, T, T);
     ctx.fillStyle = '#991b1b'; ctx.fillRect(sp[0] * T, sp[1] * T + 2, 5, T - 4);
     ctx.fillStyle = '#ef4444'; ctx.fillRect(sp[0] * T + 1, sp[1] * T + 4, 3, T - 8);
     ctx.fillStyle = '#fde047'; ctx.fillRect(sp[0] * T + 2, sp[1] * T + 7, 1, T - 14);
-
     return canvas;
   };
 })(window);
