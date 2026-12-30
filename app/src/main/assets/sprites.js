@@ -503,124 +503,306 @@
     });
   }
 
-  // HERO 3: SHIMO (Completely Resculpted Sinuous Quadruped Frost Dragon + Frost Breath Frame 2!)
+  // HERO 3: SHIMO (38x32 — SCULPTED ICE DRAGON x DRAMATIC 4-STAGE EVOLUTION!)
+  // Tier 0 (Lv1): Dormant Slate-Gray Stone Dragon (no horns, tiny stone ridges, short tail)
+  // Tier 1 (Lv3): Glacial Awakening (ice-white hide, 3 sharp sapphire crystals, ice horn, frost tail-blade)
+  // Tier 2 (Lv6): Primordial Crystal Armor (deep-cyan crystal plates, 4 large pointed cyan spires, ice mane, greaves)
+  // Tier 3 (Lv10★): AURORA BOREALIS ULTIMATE (luminous violet/cyan/emerald dragon, angled prismatic aurora crest, double horns, trident tail!)
   function buildHeroShimo(tier, frame) {
-    return makeCanvasSprite(34, 28, (px, poly) => {
+    return makeCanvasSprite(38, 32, (px, poly) => {
       const walk = frame === 1;
       const atk = frame === 2;
       const step = walk ? 1 : 0;
 
-      // Tapered Sinuous Frost Tail
-      poly([[0, 17 + step], [9, 14], [10, 19], [1, 20 + step]], '#070a12');
-      poly([[1, 17 + step], [9, 15], [9, 18], [2, 19 + step]], '#94a3b8');
-      px(2, 16 + step, '#e0f2fe', 6, 1);
-      if (tier >= 1) {
-        px(0, 14 + step, '#070a12', 4, 4);
-        px(1, 15 + step, tier === 3 ? '#ffffff' : '#38bdf8', 2 + (tier >= 2 ? 1 : 0), 2);
+      const skinDark = tier === 0 ? '#334155' : (tier === 1 ? '#64748b' : (tier === 2 ? '#0369a1' : '#3b0764'));
+      const skinMid  = tier === 0 ? '#64748b' : (tier === 1 ? '#cbd5e1' : (tier === 2 ? '#bae6fd' : '#38bdf8'));
+      const skinHi   = tier === 0 ? '#94a3b8' : (tier === 1 ? '#f0f9ff' : (tier === 2 ? '#ffffff' : '#e0f2fe'));
+
+      // Helper for sharp, backward-swept dragon crystal spike!
+      function spike(bx, by, w, h, cOut, cMid, cHi) {
+        const tx = bx - Math.round(h * 0.25); // angled gracefully backward!
+        poly([[bx - 1, by + 1], [tx - 1, by - h - 1], [bx + w + 1, by + 1]], '#070a12');
+        poly([[bx, by], [tx, by - h], [bx + w, by]], cOut);
+        poly([[bx + 1, by], [tx + 1, by - h + 2], [bx + Math.max(2, w - 1), by]], cMid);
+        if (cHi) px(tx + 1, by - h + 1, cHi, 1, Math.max(2, Math.round(h * 0.45)));
       }
 
-      // Sculpted Faceted Ice Dorsal Crystals (grow dramatically Lv1 -> Lv10!)
-      const extraH = tier * 2;
-      const crys = [
-        [7, 8 - extraH, 4, 5 + extraH],
-        [12, 5 - extraH, 5, 8 + extraH],
-        [18, 7 - extraH, 4, 6 + extraH],
-      ];
-      for (const [cx, cy, cw, ch] of crys) {
-        const y = Math.max(1, cy);
-        px(cx - 1, y, '#070a12', cw + 2, ch + 1);
-        px(cx, y - 1, '#070a12', cw, 2);
-        px(cx, y, tier === 0 ? '#64748b' : (tier === 3 ? '#0ea5e9' : '#0284c7'), cw, ch);
-        px(cx + 1, y, tier === 0 ? '#e2e8f0' : ((walk || atk) ? '#ffffff' : '#bae6fd'), Math.max(1, cw - 2), Math.max(2, ch - 1));
-      }
-
-      // Sculpted Quadruped Dragon Torso & Curved Neck
-      poly([[7, 13], [14, 11], [23, 10], [24, 19], [18, 21], [8, 20]], '#070a12');
-      poly([[8, 14], [14, 12], [22, 11], [23, 18], [18, 20], [9, 19]], '#94a3b8');
-      poly([[9, 14], [15, 12], [21, 12], [21, 17], [10, 17]], '#cbd5e1');
-      px(11, 13, '#f0f9ff', 9, 3);
-      if (tier >= 2) {
-        px(11, 15, '#38bdf8', 9, 2); px(13, 15, '#ffffff', 5, 1);
-      }
-
-      // Horned Frost Dragon Head (snout extends on atk!)
-      const hx = atk ? 22 : 21;
-      px(hx, 6, '#070a12', 11, 8);
-      px(hx + 1, 7, '#cbd5e1', 9, 6);
-      px(hx + 2, 7, '#f0f9ff', 7, 3);
-      px(hx + 3, 7, '#ffffff', 4, 2);
-      // Swept Ice Horns
-      px(hx - 1, 4 - (tier >= 2 ? 2 : 0), '#070a12', 4, 4 + (tier >= 2 ? 2 : 0));
-      px(hx, 5 - (tier >= 2 ? 2 : 0), tier === 0 ? '#94a3b8' : '#38bdf8', 2, 3 + (tier >= 2 ? 2 : 0));
-      px(hx, 5 - (tier >= 2 ? 2 : 0), '#ffffff', 1, 2);
-      // Glowing Cyan Eye
-      px(hx + 6, 8, tier === 3 ? '#ffffff' : '#0ea5e9', 2, 2);
-      // Frost Breath Flare on Attack Frame!
-      if (atk || (walk && tier >= 1)) {
-        px(hx + 8, 11, '#38bdf8', atk ? 5 : 3, 2);
-        px(hx + 9, 11, '#ffffff', atk ? 3 : 2, 1);
-      }
-
-      // Ultimate Lv10: Floating Aurora Crown & Shards
-      if (tier === 3) {
-        px(14, 0, '#ffffff', 3, 3); px(25, 2, '#a5f3fc', 2, 2);
-        if (walk || atk) { px(3, 6, '#e0f2fe', 2, 2); px(30, 4, '#38bdf8', 2, 2); }
-      }
-
-      // Muscular Quadruped Legs with Ice Greaves at Lv6+
+      // === 1. BACKGROUND FAR LEGS (depth!) ===
       const s1 = walk ? 1 : 0, s2 = walk ? 0 : 1;
-      px(8 + s2, 19, '#070a12', 5, 8); px(9 + s2, 20, '#94a3b8', 3, 6); px(9 + s2, 20, '#cbd5e1', 2, 3);
-      if (tier >= 2) px(9 + s2, 23, '#38bdf8', 3, 3);
-      px(19 + s1, 19, '#070a12', 5, 8); px(20 + s1, 20, '#cbd5e1', 3, 6); px(21 + s1, 20, '#f0f9ff', 1, 4);
-      if (tier >= 2) px(20 + s1, 23, '#38bdf8', 3, 3);
+      px(13 + s1, 22, '#070a12', 4, 8); px(14 + s1, 23, skinDark, 2, 6);
+      px(23 + s2, 22, '#070a12', 4, 8); px(24 + s2, 23, skinDark, 2, 6);
+
+      // === 2. CURVED DRAGON TAIL ===
+      if (tier === 0) {
+        poly([[4, 21 + step], [10, 17], [11, 22], [5, 23 + step]], '#070a12');
+        poly([[5, 21 + step], [10, 18], [10, 21], [6, 22 + step]], skinMid);
+      } else {
+        poly([[1, 20 + step], [6, 17 + step], [11, 16], [12, 22], [6, 23 + step], [1, 22 + step]], '#070a12');
+        poly([[2, 20 + step], [6, 18 + step], [11, 17], [11, 21], [6, 22 + step], [2, 21 + step]], skinMid);
+        px(4, 18 + step, skinHi, 6, 1);
+        if (tier === 1) {
+          spike(3, 19 + step, 3, 4, '#0284c7', '#38bdf8', '#ffffff');
+        } else if (tier === 2) {
+          spike(2, 19 + step, 3, 6, '#0284c7', '#22d3ee', '#ffffff');
+          spike(6, 18 + step, 3, 4, '#0ea5e9', '#a5f3fc', null);
+        } else {
+          // Lv10★ Aurora Trident Tail!
+          spike(2, 19 + step, 4, 8, '#7e22ce', '#c084fc', '#ffffff');
+          spike(6, 18 + step, 3, 5, '#059669', '#34d399', '#ffffff');
+          px(0, 20 + step, '#34d399', 2, 3);
+        }
+      }
+
+      // === 3. SHARP ANGLED DORSAL CRYSTALS ===
+      if (tier === 0) {
+        // Tiny low stone ridges (dormant!)
+        for (const [cx, cy] of [[11, 16], [15, 15], [19, 15]]) {
+          poly([[cx, cy], [cx + 1, cy - 2], [cx + 3, cy]], '#070a12');
+          px(cx + 1, cy - 1, '#94a3b8', 2, 1);
+        }
+      } else if (tier === 1) {
+        // 3 Sharp Sapphire Spikes
+        spike(10, 16, 4, 6, '#0369a1', '#38bdf8', '#e0f2fe');
+        spike(14, 15, 5, 9, '#0284c7', '#38bdf8', '#ffffff');
+        spike(19, 15, 4, 6, '#0369a1', '#7dd3fc', '#ffffff');
+      } else if (tier === 2) {
+        // 4 Tall Swept Cyan Crystal Spires!
+        spike(9, 16, 4, 8, '#0369a1', '#22d3ee', '#ffffff');
+        spike(13, 15, 5, 12, '#0284c7', '#22d3ee', '#ffffff');
+        spike(18, 14, 5, 11, '#0284c7', '#67e8f9', '#ffffff');
+        spike(22, 14, 4, 7, '#0ea5e9', '#a5f3fc', '#ffffff');
+      } else {
+        // Lv10★ MAJESTIC PRISMATIC AURORA DRAGON CREST!
+        spike(8, 16, 4, 9, '#6d28d9', '#c084fc', '#fbcfe8');
+        spike(12, 15, 5, 14, '#0284c7', '#38bdf8', '#ffffff');
+        spike(17, 14, 6, 13, '#059669', '#34d399', '#ffffff');
+        spike(22, 14, 5, 10, '#7e22ce', '#e879f9', '#ffffff');
+      }
+
+      // === 4. SCULPTED QUADRUPED DRAGON BODY & ARCHED NECK ===
+      poly([[9, 17], [15, 14], [24, 13], [27, 11], [27, 17], [24, 22], [18, 24], [10, 22]], '#070a12');
+      poly([[10, 18], [15, 15], [24, 14], [26, 12], [26, 17], [23, 21], [18, 23], [11, 21]], skinDark);
+      poly([[11, 18], [16, 15], [24, 14], [25, 13], [25, 17], [22, 20], [12, 20]], skinMid);
+      px(13, 16, skinHi, 9, 2);
+
+      if (tier === 2) {
+        // Faceted cyan armor plates & glowing crystal ribs
+        px(12, 19, '#06b6d4', 10, 3);
+        px(13, 19, '#ffffff', 2, 1); px(17, 19, '#ffffff', 2, 1); px(21, 19, '#ffffff', 2, 1);
+        poly([[21, 14], [24, 12], [26, 16], [22, 18]], '#22d3ee');
+        px(23, 14, '#ffffff', 2, 2);
+      } else if (tier === 3) {
+        // Lv10★ Glowing Emerald-Violet Aurora Rib Core + Armored Crystal Collar!
+        px(12, 18, '#a855f7', 11, 4);
+        px(13, 19, '#34d399', 9, 2);
+        px(15, 19, (walk || atk) ? '#ffffff' : '#a5f3fc', 5, 1);
+        spike(23, 15, 3, 6, '#059669', '#34d399', '#ffffff');
+      }
+
+      // === 5. SCULPTED DRAGON HEAD, SNOUT & JAW ===
+      const hx = atk ? 26 : 25;
+      // Upper skull + tapered snout
+      poly([[hx - 1, 10], [hx + 6, 9], [hx + 11, 11], [hx + 11, 15], [hx + 5, 16], [hx - 1, 15]], '#070a12');
+      poly([[hx, 11], [hx + 6, 10], [hx + 10, 12], [hx + 10, 14], [hx + 5, 15], [hx, 14]], skinMid);
+      px(hx + 1, 11, skinHi, 6, 2);
+      if (tier >= 1) px(hx + 2, 11, '#ffffff', 4, 1);
+      // Lower Jaw (opens wide when breathing frost on atk frame!)
+      if (atk) {
+        poly([[hx + 4, 15], [hx + 10, 16], [hx + 9, 18], [hx + 3, 17]], '#070a12');
+        px(hx + 5, 16, skinDark, 4, 1);
+        const bCol = tier === 3 ? '#34d399' : '#38bdf8';
+        px(hx + 8, 14, bCol, 5, 3); px(hx + 9, 15, '#ffffff', 3, 1);
+      } else {
+        px(hx + 5, 14, skinDark, 5, 1);
+      }
+
+      // Swept Horns Progression (Lv1: NONE | Lv3: Blue Horn | Lv6: Swept Crystal Crest | Lv10★: Royal Double Aurora Horns!)
+      if (tier === 1) {
+        spike(hx + 1, 11, 3, 5, '#0284c7', '#38bdf8', '#ffffff');
+      } else if (tier === 2) {
+        spike(hx, 11, 4, 7, '#0284c7', '#22d3ee', '#ffffff');
+      } else if (tier === 3) {
+        spike(hx - 1, 11, 4, 8, '#7e22ce', '#e879f9', '#ffffff');
+        spike(hx + 3, 10, 3, 6, '#059669', '#34d399', '#ffffff');
+      }
+
+      // Fierce Dragon Eye
+      const eyeCol = tier === 0 ? '#cbd5e1' : (tier === 1 ? '#0ea5e9' : (tier === 2 ? '#ffffff' : '#fde047'));
+      px(hx + 5, 12, '#070a12', 3, 2);
+      px(hx + 6, 12, eyeCol, 2, 1);
+
+      // === 6. FOREGROUND ARTICULATED CLAWED LEGS ===
+      px(10 + s2, 21, '#070a12', 5, 10); px(11 + s2, 22, skinMid, 3, 8); px(11 + s2, 22, skinHi, 1, 5);
+      px(12 + s2, 29, '#ffffff', 3, 1); // claws
+      px(20 + s1, 21, '#070a12', 5, 10); px(21 + s1, 22, skinMid, 3, 8); px(22 + s1, 22, skinHi, 1, 5);
+      px(22 + s1, 29, '#ffffff', 3, 1); // claws
+
+      if (tier === 2) {
+        px(10 + s2, 26, '#06b6d4', 4, 3); px(11 + s2, 26, '#a5f3fc', 2, 1);
+        px(20 + s1, 26, '#06b6d4', 4, 3); px(21 + s1, 26, '#a5f3fc', 2, 1);
+      } else if (tier === 3) {
+        px(10 + s2, 25, '#a855f7', 4, 4); px(11 + s2, 26, '#34d399', 2, 2);
+        px(20 + s1, 25, '#a855f7', 4, 4); px(21 + s1, 26, '#34d399', 2, 2);
+      }
+
+      // === 7. FLOATING AURORA SPARKLES (Lv6 / Lv10★) ===
+      if (tier === 2 && (walk || atk)) {
+        px(4, 7, '#a5f3fc', 2, 2); px(33, 6, '#38bdf8', 2, 2);
+      } else if (tier === 3) {
+        const sy = walk ? 1 : 0;
+        px(3, 5 + sy, '#34d399', 2, 2); px(4, 5 + sy, '#ffffff', 1, 1);
+        px(33, 3 - sy, '#e879f9', 2, 2); px(34, 3 - sy, '#ffffff', 1, 1);
+        px(35, 20 + sy, '#38bdf8', 2, 2);
+      }
     });
   }
 
-  // HERO 4: MOTHRA (Veined Wings + Bioluminescent Eye-Spots + Solar Flash Frame 2!)
+  // HERO 4: MOTHRA (38x32 — DRAMATIC 4-STAGE EVOLUTION!)
+  // Tier 0 (Lv1): Newly Emerged (compact earthy-amber rounded wings, no eye-spots, no hind-wings)
+  // Tier 1 (Lv3): Solar Monarch (wide fiery orange/gold wings, bold cyan eye-spots, golden hind-wings)
+  // Tier 2 (Lv6): Bioluminescent Queen (DRAMATIC electric turquoise/sapphire wings, fiery gold eye-spots, long tail ribbons!)
+  // Tier 3 (Lv10★): CELESTIAL SERAPH ULTIMATE (6 radiant golden/white/rose wings, grand solar halo + rays, jewel eyes, stardust!)
   function buildHeroMothra(tier, frame) {
-    return makeCanvasSprite(34, 28, (px, poly) => {
+    return makeCanvasSprite(38, 32, (px, poly) => {
       const walk = frame === 1;
       const atk = frame === 2;
       const wy = atk ? -3 : (walk ? 3 : -1);
-      const span = tier === 0 ? 11 : (tier === 1 ? 13 : (tier === 2 ? 15 : 16));
-      const wOuter = tier === 3 ? '#f59e0b' : '#ea580c';
-      const wMid = tier === 3 ? '#fde047' : '#f59e0b';
-      const wInner = (tier === 3 || atk) ? '#ffffff' : '#fde047';
+      const cx = 19;
 
-      if (tier === 3) {
-        px(12, 1, '#fde047', 10, 1); px(10, 2, '#fde047', 2, 2); px(22, 2, '#fde047', 2, 2);
-        px(13, 2, '#ffffff', 8, 1);
+      if (tier === 0) {
+        // === TIER 0 (Lv1): COMPACT JUVENILE WARM AMBER/BROWN WINGS ===
+        const sp = 9;
+        poly([[cx - 2, 14], [cx - sp, 10 + wy], [cx - sp - 1, 17 + wy], [cx - 5, 21 + wy], [cx - 2, 19]], '#070a12');
+        poly([[cx - 2, 15], [cx - sp + 1, 11 + wy], [cx - sp, 17 + wy], [cx - 5, 20 + wy], [cx - 2, 18]], '#92400e');
+        poly([[cx - 3, 15], [cx - sp + 3, 13 + wy], [cx - sp + 2, 17 + wy], [cx - 3, 17]], '#d97706');
+
+        poly([[cx + 2, 14], [cx + sp, 10 + wy], [cx + sp + 1, 17 + wy], [cx + 5, 21 + wy], [cx + 2, 19]], '#070a12');
+        poly([[cx + 2, 15], [cx + sp - 1, 11 + wy], [cx + sp, 17 + wy], [cx + 5, 20 + wy], [cx + 2, 18]], '#92400e');
+        poly([[cx + 3, 15], [cx + sp - 3, 13 + wy], [cx + sp - 2, 17 + wy], [cx + 3, 17]], '#d97706');
+
+        // Simple dark juvenile body
+        px(cx - 2, 11, '#070a12', 5, 13);
+        px(cx - 1, 12, '#78350f', 3, 11);
+        px(cx, 13, '#fbbf24', 1, 8);
+        px(cx - 2, 9, '#d97706', 1, 2); px(cx + 2, 9, '#d97706', 1, 2);
+        return;
       }
 
-      // Left Wing
-      poly([[15, 13], [16 - span, 4 + wy], [15 - span, 14 + wy], [18 - Math.round(span * 0.7), 21 + wy], [15, 17]], '#070a12');
-      poly([[15, 13], [17 - span, 6 + wy], [17 - span, 13 + wy], [19 - Math.round(span * 0.7), 19 + wy], [15, 16]], wOuter);
-      poly([[14, 13], [19 - span, 8 + wy], [19 - span, 13 + wy], [20 - Math.round(span * 0.7), 17 + wy], [14, 15]], wMid);
-      if (tier >= 1 || atk) poly([[14, 13], [21 - span, 10 + wy], [20 - span, 13 + wy], [14, 14]], wInner);
+      if (tier === 1) {
+        // === TIER 1 (Lv3): CLASSIC SOLAR MONARCH (ORANGE/GOLD + CYAN EYE-SPOTS + HIND-WINGS) ===
+        const sp = 14;
+        // Hind-wings
+        poly([[cx - 2, 19], [cx - 10, 21 + Math.round(wy * 0.5)], [cx - 8, 27 + Math.round(wy * 0.5)], [cx - 2, 24]], '#070a12');
+        poly([[cx - 2, 20], [cx - 9, 22 + Math.round(wy * 0.5)], [cx - 7, 26 + Math.round(wy * 0.5)], [cx - 2, 23]], '#f59e0b');
+        poly([[cx + 2, 19], [cx + 10, 21 + Math.round(wy * 0.5)], [cx + 8, 27 + Math.round(wy * 0.5)], [cx + 2, 24]], '#070a12');
+        poly([[cx + 2, 20], [cx + 9, 22 + Math.round(wy * 0.5)], [cx + 7, 26 + Math.round(wy * 0.5)], [cx + 2, 23]], '#f59e0b');
 
-      // Right Wing
-      poly([[19, 13], [18 + span, 4 + wy], [19 + span, 14 + wy], [16 + Math.round(span * 0.7), 21 + wy], [19, 17]], '#070a12');
-      poly([[19, 13], [17 + span, 6 + wy], [17 + span, 13 + wy], [15 + Math.round(span * 0.7), 19 + wy], [19, 16]], wOuter);
-      poly([[20, 13], [15 + span, 8 + wy], [15 + span, 13 + wy], [14 + Math.round(span * 0.7), 17 + wy], [20, 15]], wMid);
-      if (tier >= 1 || atk) poly([[20, 13], [13 + span, 10 + wy], [14 + span, 13 + wy], [20, 14]], wInner);
+        // Upper Monarch wings
+        poly([[cx - 2, 14], [cx - sp, 5 + wy], [cx - sp - 1, 16 + wy], [cx - 9, 21 + wy], [cx - 2, 19]], '#070a12');
+        poly([[cx - 2, 14], [cx - sp + 1, 7 + wy], [cx - sp + 1, 15 + wy], [cx - 9, 20 + wy], [cx - 2, 18]], '#ea580c');
+        poly([[cx - 3, 14], [cx - sp + 4, 9 + wy], [cx - sp + 4, 15 + wy], [cx - 8, 18 + wy], [cx - 3, 17]], '#fde047');
 
-      // Bioluminescent Cyan Eye-Spots
-      if (tier >= 1) {
-        const exL = 19 - span, exR = 12 + span;
-        px(exL, 10 + wy, '#070a12', 4, 4); px(exL + 1, 11 + wy, '#38bdf8', 2, 2); px(exL + 1, 11 + wy, '#ffffff', 1, 1);
-        px(exR, 10 + wy, '#070a12', 4, 4); px(exR + 1, 11 + wy, '#38bdf8', 2, 2); px(exR + 1, 11 + wy, '#ffffff', 1, 1);
+        poly([[cx + 2, 14], [cx + sp, 5 + wy], [cx + sp + 1, 16 + wy], [cx + 9, 21 + wy], [cx + 2, 19]], '#070a12');
+        poly([[cx + 2, 14], [cx + sp - 1, 7 + wy], [cx + sp - 1, 15 + wy], [cx + 9, 20 + wy], [cx + 2, 18]], '#ea580c');
+        poly([[cx + 3, 14], [cx + sp - 4, 9 + wy], [cx + sp - 4, 15 + wy], [cx + 8, 18 + wy], [cx + 3, 17]], '#fde047');
+
+        // Cyan Eye-Spots
+        px(cx - 12, 11 + wy, '#070a12', 4, 4); px(cx - 11, 12 + wy, '#38bdf8', 2, 2); px(cx - 11, 12 + wy, '#ffffff', 1, 1);
+        px(cx + 8, 11 + wy, '#070a12', 4, 4); px(cx + 9, 12 + wy, '#38bdf8', 2, 2); px(cx + 9, 12 + wy, '#ffffff', 1, 1);
+
+        // Glowing blue thorax & feathered golden antennae
+        px(cx - 3, 9, '#070a12', 6, 16);
+        px(cx - 2, 10, '#0ea5e9', 4, 14);
+        px(cx - 1, 11, atk ? '#ffffff' : '#bae6fd', 2, 11);
+        px(cx - 4, 6, '#fde047', 2, 4); px(cx + 2, 6, '#fde047', 2, 4);
+        return;
       }
 
-      if (tier >= 1) {
-        px(9, 19 + Math.round(wy * 0.5), '#070a12', 5, 5); px(10, 20 + Math.round(wy * 0.5), tier === 3 ? '#a5f3fc' : '#fde047', 3, 3);
-        px(20, 19 + Math.round(wy * 0.5), '#070a12', 5, 5); px(21, 20 + Math.round(wy * 0.5), tier === 3 ? '#a5f3fc' : '#fde047', 3, 3);
+      if (tier === 2) {
+        // === TIER 2 (Lv6): BIOLUMINESCENT QUEEN (ELECTRIC TURQUOISE/SAPPHIRE + FIERY GOLD EYES + LONG STREAMERS!) ===
+        const sp = 17;
+        // Flowing turquoise hind-wing tail ribbons!
+        const sw = Math.round(wy * 0.5);
+        poly([[cx - 2, 18], [cx - 13, 21 + sw], [cx - 11, 30 + sw], [cx - 6, 28 + sw], [cx - 2, 23]], '#070a12');
+        poly([[cx - 2, 19], [cx - 12, 22 + sw], [cx - 10, 29 + sw], [cx - 7, 27 + sw], [cx - 2, 22]], '#0284c7');
+        px(cx - 10, 26 + sw, '#67e8f9', 2, 3);
+        poly([[cx + 2, 18], [cx + 13, 21 + sw], [cx + 11, 30 + sw], [cx + 6, 28 + sw], [cx + 2, 23]], '#070a12');
+        poly([[cx + 2, 19], [cx + 12, 22 + sw], [cx + 10, 29 + sw], [cx + 7, 27 + sw], [cx + 2, 22]], '#0284c7');
+        px(cx + 8, 26 + sw, '#67e8f9', 2, 3);
+
+        // Swept Bioluminescent Cyan-Sapphire Wings!
+        poly([[cx - 2, 13], [cx - sp, 3 + wy], [cx - sp - 1, 15 + wy], [cx - 11, 21 + wy], [cx - 2, 19]], '#070a12');
+        poly([[cx - 2, 13], [cx - sp + 1, 5 + wy], [cx - sp + 1, 14 + wy], [cx - 11, 20 + wy], [cx - 2, 18]], '#0369a1');
+        poly([[cx - 3, 13], [cx - sp + 3, 7 + wy], [cx - sp + 3, 14 + wy], [cx - 10, 18 + wy], [cx - 3, 17]], '#06b6d4');
+        poly([[cx - 3, 14], [cx - sp + 6, 10 + wy], [cx - sp + 6, 14 + wy], [cx - 3, 16]], '#a5f3fc');
+
+        poly([[cx + 2, 13], [cx + sp, 3 + wy], [cx + sp + 1, 15 + wy], [cx + 11, 21 + wy], [cx + 2, 19]], '#070a12');
+        poly([[cx + 2, 13], [cx + sp - 1, 5 + wy], [cx + sp - 1, 14 + wy], [cx + 11, 20 + wy], [cx + 2, 18]], '#0369a1');
+        poly([[cx + 3, 13], [cx + sp - 3, 7 + wy], [cx + sp - 3, 14 + wy], [cx + 10, 18 + wy], [cx + 3, 17]], '#06b6d4');
+        poly([[cx + 3, 14], [cx + sp - 6, 10 + wy], [cx + sp - 6, 14 + wy], [cx + 3, 16]], '#a5f3fc');
+
+        // Fiery Golden-Orange Eye-Spots (high contrast on turquoise wings!)
+        px(cx - 14, 9 + wy, '#070a12', 5, 5); px(cx - 13, 10 + wy, '#f97316', 3, 3); px(cx - 12, 11 + wy, '#fde047', 2, 2);
+        px(cx + 9, 9 + wy, '#070a12', 5, 5); px(cx + 10, 10 + wy, '#f97316', 3, 3); px(cx + 10, 11 + wy, '#fde047', 2, 2);
+
+        // Luminous White-Cyan Queen Body + Wingtip Sparkles
+        px(cx - 3, 8, '#070a12', 6, 17);
+        px(cx - 2, 9, '#22d3ee', 4, 15);
+        px(cx - 1, 10, '#ffffff', 2, 12);
+        px(cx - 4, 4, '#67e8f9', 2, 5); px(cx + 2, 4, '#67e8f9', 2, 5);
+        if (walk || atk) { px(1, 7 + wy, '#a5f3fc', 2, 2); px(35, 7 + wy, '#a5f3fc', 2, 2); }
+        return;
       }
 
-      // Radiant Thorax & Antennae
-      px(14, 8, '#070a12', 6, 15);
-      px(15, 9, (tier === 3 || atk) ? '#38bdf8' : '#0ea5e9', 4, 13);
-      px(16, 10, (walk || atk || tier === 3) ? '#ffffff' : '#a5f3fc', 2, 10);
-      px(13, 5, '#fde047', 2, 3); px(19, 5, '#fde047', 2, 3);
+      // === TIER 3 (Lv10★): CELESTIAL SERAPH ULTIMATE (6 RADIANT GOLD/WHITE/ROSE WINGS + GRAND SOLAR HALO!) ===
+      const sp = 18;
+      const sw = Math.round(wy * 0.5);
+
+      // Grand Double Solar Halo + Light Rays above head!
+      px(cx - 7, 1, '#f59e0b', 14, 1); px(cx - 6, 2, '#fde047', 12, 2); px(cx - 4, 2, '#ffffff', 8, 1);
+      px(cx - 9, 3, '#fde047', 2, 2); px(cx + 7, 3, '#fde047', 2, 2);
+      if (walk || atk) { px(cx - 1, 0, '#ffffff', 2, 2); px(cx - 11, 1, '#fef08a', 2, 1); px(cx + 9, 1, '#fef08a', 2, 1); }
+
+      // Wing Pair 3 (Majestic Lower Seraph Fan Wings!)
+      poly([[cx - 2, 19], [cx - 14, 23 + sw], [cx - 12, 31 + sw], [cx - 5, 29 + sw], [cx - 2, 25]], '#070a12');
+      poly([[cx - 2, 20], [cx - 13, 24 + sw], [cx - 11, 30 + sw], [cx - 6, 28 + sw], [cx - 2, 24]], '#f472b6');
+      poly([[cx - 3, 20], [cx - 10, 24 + sw], [cx - 9, 28 + sw], [cx - 3, 23]], '#fde047');
+
+      poly([[cx + 2, 19], [cx + 14, 23 + sw], [cx + 12, 31 + sw], [cx + 5, 29 + sw], [cx + 2, 25]], '#070a12');
+      poly([[cx + 2, 20], [cx + 13, 24 + sw], [cx + 11, 30 + sw], [cx + 6, 28 + sw], [cx + 2, 24]], '#f472b6');
+      poly([[cx + 3, 20], [cx + 10, 24 + sw], [cx + 9, 28 + sw], [cx + 3, 23]], '#fde047');
+
+      // Wing Pair 1 & 2 (Massive Golden-White-Rose Seraph Upper & Mid Wings!)
+      poly([[cx - 2, 12], [cx - sp, 2 + wy], [cx - sp, 12 + wy], [cx - 15, 19 + wy], [cx - 10, 22 + wy], [cx - 2, 19]], '#070a12');
+      poly([[cx - 2, 12], [cx - sp + 1, 4 + wy], [cx - sp + 1, 12 + wy], [cx - 14, 18 + wy], [cx - 10, 21 + wy], [cx - 2, 18]], '#f59e0b');
+      poly([[cx - 3, 13], [cx - sp + 3, 6 + wy], [cx - sp + 3, 13 + wy], [cx - 12, 18 + wy], [cx - 3, 17]], '#fde047');
+      poly([[cx - 3, 13], [cx - sp + 6, 9 + wy], [cx - sp + 6, 14 + wy], [cx - 3, 16]], '#ffffff');
+      // Rose-celestial accent band along wing edge!
+      px(cx - 15, 15 + wy, '#f472b6', 5, 2);
+
+      poly([[cx + 2, 12], [cx + sp, 2 + wy], [cx + sp, 12 + wy], [cx + 15, 19 + wy], [cx + 10, 22 + wy], [cx + 2, 19]], '#070a12');
+      poly([[cx + 2, 12], [cx + sp - 1, 4 + wy], [cx + sp - 1, 12 + wy], [cx + 14, 18 + wy], [cx + 10, 21 + wy], [cx + 2, 18]], '#f59e0b');
+      poly([[cx + 3, 13], [cx + sp - 3, 6 + wy], [cx + sp - 3, 13 + wy], [cx + 12, 18 + wy], [cx + 3, 17]], '#fde047');
+      poly([[cx + 3, 13], [cx + sp - 6, 9 + wy], [cx + sp - 6, 14 + wy], [cx + 3, 16]], '#ffffff');
+      px(cx + 10, 15 + wy, '#f472b6', 5, 2);
+
+      // Prismatic Cyan-Diamond Jewel Eye-Spots!
+      px(cx - 15, 8 + wy, '#070a12', 5, 5); px(cx - 14, 9 + wy, '#06b6d4', 3, 3); px(cx - 13, 10 + wy, '#ffffff', 2, 1);
+      px(cx + 10, 8 + wy, '#070a12', 5, 5); px(cx + 11, 9 + wy, '#06b6d4', 3, 3); px(cx + 11, 10 + wy, '#ffffff', 2, 1);
+
+      // Incandescent Divine Star-Core Thorax & Radiant Crown Antennae!
+      px(cx - 3, 7, '#070a12', 6, 18);
+      px(cx - 2, 8, '#fde047', 4, 16);
+      px(cx - 1, 9, '#ffffff', 2, 14);
+      px(cx - 1, 12, '#38bdf8', 2, 4);
+      px(cx - 4, 4, '#ffffff', 2, 4); px(cx + 2, 4, '#ffffff', 2, 4);
+
+      // Orbiting Golden Stardust Particles!
+      px(0, 14 + wy, '#fde047', 2, 2); px(36, 14 + wy, '#fde047', 2, 2);
+      if (walk || atk) {
+        px(2, 22, '#ffffff', 2, 2); px(34, 22, '#ffffff', 2, 2);
+        px(cx - 16, 2, '#fbcfe8', 2, 2); px(cx + 14, 2, '#fbcfe8', 2, 2);
+      }
     });
   }
 

@@ -183,7 +183,7 @@
       id: 'shimo', name: 'Shimo', title: 'Titã do Gelo Primordial', code: 'TITANUS SHIMO', color: '#a5f3fc',
       spriteKey: 'hero_shimo',
       hp: 760, dmg: 30, rate: 1.0, range: 42, slow: 0.48, slowDur: 2.5, aggroRange: 90, speed: 40, flying: false, canAir: true, respawnCd: 20,
-      tierNames: ['Shimo Adormecida (Nv.1)', 'Despertar Glacial (Nv.3)', 'Cristais Primordiais (Nv.6)', 'SHIMO ERA GLACIAL (Nv.10)'],
+      tierNames: ['Shimo Adormecida (Nv.1)', 'Despertar Glacial (Nv.3)', 'Armadura Cristalina (Nv.6)', 'SHIMO AURORA BOREAL (Nv.10)'],
       skills: {
         a: {
           id: 'ice_age_nova', name: 'ERA GLACIAL 360°', cd: 17,
@@ -194,13 +194,13 @@
           desc: 'Feixe glacial perfurante de longo alcance que congela fileiras e aplica Quebra-Gelo (+30% dano).',
         },
       },
-      lore: 'A mãe de todos os Titãs. Seus cristais dorsais crescem a cada evolução até emanar uma aurora boreal permanente no Nível 10.',
+      lore: 'Desperta de sua carapaça cinza ancestral, forja uma armadura de cristais cianos no Nv.6 e ascende à forma prismática Aurora Boreal no Nv.10.',
     },
     mothra: {
       id: 'mothra', name: 'Mothra', title: 'Rainha dos Monstros', code: 'TITANUS MOSURA', color: '#fde047',
       spriteKey: 'hero_mothra',
       hp: 430, dmg: 28, rate: 0.65, range: 74, airBonus: 1.75, aggroRange: 115, speed: 68, flying: true, canAir: true, respawnCd: 15,
-      tierNames: ['Mothra Desperta (Nv.1)', 'Asas Bioluminescentes (Nv.3)', 'Rainha Radiante (Nv.6)', 'MOTHRA CELESTIAL (Nv.10)'],
+      tierNames: ['Mothra Recém-Nascida (Nv.1)', 'Asas Solares (Nv.3)', 'Rainha Bioluminescente (Nv.6)', 'MOTHRA SERAFIM CELESTIAL (Nv.10)'],
       skills: {
         a: {
           id: 'divine_light', name: 'LUZ DIVINA', cd: 15,
@@ -211,7 +211,7 @@
           desc: 'Imobiliza todos os Kaijus em área com teia de seda e repara +45% de HP de todas as torres humanas!',
         },
       },
-      lore: 'Desdobra asas cada vez mais radiantes conforme evolui, protegendo e reparando a linha de defesa humana.',
+      lore: 'Emerge com asas âmbar compactas, desdobra asas solares no Nv.3, assume bioluminescência turquesa no Nv.6 e ascende a Serafim de 6 asas douradas no Nv.10.',
     },
   };
 

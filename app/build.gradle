@@ -10,8 +10,8 @@ android {
         applicationId "com.monarch.kaijudefense"
         minSdk 21
         targetSdk 35
-        versionCode 8
-        versionName "6.0.0"
+        versionCode 9
+        versionName "6.0.1"
     }
 
     buildTypes {

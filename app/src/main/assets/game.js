@@ -2113,8 +2113,15 @@
         const drawW = Math.round(sp.width * sc), drawH = Math.round(sp.height * sc);
         const flyOff = h.def.flying ? -9 + Math.round(Math.sin(state.tick * 6) * 2) : -5;
 
-        const auraCol = h.tier === 3 ? (h.id === 'godzilla' ? '#f97316' : '#fde047') : (h.tier === 2 && h.id === 'godzilla' ? '#f472b6' : h.def.color);
-        drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42 + (h.tier === 3 ? Math.sin(state.tick * 8) * 2 : 0)), h.tier === 3 ? 'rgba(249,115,22,0.18)' : 'rgba(56,189,248,0.12)', auraCol, false);
+        const auraCol = h.tier === 3
+          ? (h.id === 'godzilla' ? '#f97316' : (h.id === 'shimo' ? (animFrame ? '#34d399' : '#c084fc') : '#fde047'))
+          : (h.tier === 2
+            ? (h.id === 'godzilla' ? '#f472b6' : (h.id === 'mothra' ? '#22d3ee' : (h.id === 'shimo' ? '#06b6d4' : h.def.color)))
+            : h.def.color);
+        const auraFill = h.tier === 3
+          ? (h.id === 'shimo' ? 'rgba(52,211,153,0.16)' : 'rgba(249,115,22,0.18)')
+          : (h.tier === 2 && h.id === 'mothra' ? 'rgba(34,211,238,0.16)' : 'rgba(56,189,248,0.12)');
+        drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42 + (h.tier === 3 ? Math.sin(state.tick * 8) * 2 : 0)), auraFill, auraCol, false);
         if (h.furyTimer > 0) drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.54), 'rgba(253,224,71,0.14)', '#fde047');
         if (state.heroMoveMode) drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.56), null, '#fde047', true);
 
