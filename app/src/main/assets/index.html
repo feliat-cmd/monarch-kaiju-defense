@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090b12" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23090b12'/><rect x='3' y='3' width='4' height='10' fill='%2338bdf8'/><rect x='7' y='4' width='6' height='9' fill='%23334155'/></svg>" />
-  <title>MONARCH: Kaiju Defense v3.0</title>
+  <title>MONARCH: Kaiju Defense v4.0</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #07090f; color: #e2e8f0; font-family: 'Courier New', Courier, monospace; touch-action: manipulation; }
@@ -21,63 +21,79 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 
-    /* ==================== MAIN MENU (HERO PICK + MAP PICK) ==================== */
+    /* ==================== MAIN MENU (HERO + SKILL PICK + MAP) ==================== */
     #menu-overlay {
       position: fixed; inset: 0; z-index: 30;
       display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-      padding: 10px 14px 14px;
-      background: radial-gradient(circle at 50% 15%, #15223d 0%, #090b12 72%);
+      padding: 8px 14px 12px;
+      background: radial-gradient(circle at 50% 12%, #15223d 0%, #090b12 72%);
       overflow-y: auto;
     }
     .menu-top-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      width: 100%; max-width: 780px; flex-wrap: wrap; margin-bottom: 6px;
+      width: 100%; max-width: 800px; flex-wrap: wrap; margin-bottom: 4px;
     }
     .menu-title-block { text-align: left; }
     .menu-badge {
-      display: inline-block; font-size: 9.5px; color: #38bdf8; border: 1px solid #0ea5e9;
+      display: inline-block; font-size: 9px; color: #38bdf8; border: 1px solid #0ea5e9;
       background: rgba(14,165,233,0.12); padding: 1px 7px; letter-spacing: 1.5px; margin-bottom: 2px;
     }
-    .menu-title { font-size: clamp(18px, 3.2vw, 26px); font-weight: 900; color: #f8fafc; text-shadow: 0 2px 0 #0ea5e9, 0 4px 0 #05070c; letter-spacing: 1.5px; }
-    #btn-menu-dossier { padding: 7px 12px; font-size: 11px; background: #172554; border-color: #38bdf8; color: #fde047; }
+    .menu-title { font-size: clamp(18px, 3vw, 24px); font-weight: 900; color: #f8fafc; text-shadow: 0 2px 0 #0ea5e9, 0 4px 0 #05070c; letter-spacing: 1.5px; }
+    #btn-menu-dossier { padding: 6px 12px; font-size: 11px; background: #172554; border-color: #38bdf8; color: #fde047; }
     #btn-menu-dossier:hover { background: #1e3a8a; }
 
     .menu-section-label {
-      width: 100%; max-width: 780px; font-size: 10.5px; font-weight: 900;
-      color: #fde047; letter-spacing: 1px; margin: 4px 0 5px; text-align: left;
+      width: 100%; max-width: 800px; font-size: 10px; font-weight: 900;
+      color: #fde047; letter-spacing: 0.8px; margin: 4px 0 4px; text-align: left;
       border-bottom: 1px solid #1e293b; padding-bottom: 2px;
     }
 
-    /* 4 Playable Hero Titan Selector */
     #hero-select-grid {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px;
-      width: 100%; max-width: 780px; margin-bottom: 8px;
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+      width: 100%; max-width: 800px; margin-bottom: 4px;
     }
     @media (max-width: 640px) { #hero-select-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .hero-pick {
-      display: flex; align-items: center; gap: 7px; padding: 6px; text-align: left;
+      display: flex; align-items: center; gap: 6px; padding: 5px; text-align: left;
       background: #111827; border: 2px solid #2d3748;
     }
     .hero-pick.active {
-      border-color: var(--hc, #38bdf8);
-      background: #17253e;
+      border-color: var(--hc, #38bdf8); background: #17253e;
       box-shadow: 0 0 0 1px var(--hc, #38bdf8), inset 0 0 12px rgba(56,189,248,0.2);
     }
-    .hero-pick-sprite { width: 42px; height: 42px; flex-shrink: 0; background: #090b12; border: 1px solid #334155; padding: 2px; object-fit: contain; }
+    .hero-pick-sprite { width: 40px; height: 40px; flex-shrink: 0; background: #090b12; border: 1px solid #334155; padding: 2px; object-fit: contain; }
     .hero-pick-info { min-width: 0; flex: 1; }
-    .hero-pick-name { font-size: 12px; font-weight: 900; line-height: 1.1; }
-    .hero-pick-role { font-size: 9px; color: #cbd5e1; margin-top: 2px; }
-    .hero-pick-skill { font-size: 8.5px; color: #fde047; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .hero-pick-name { font-size: 11.5px; font-weight: 900; line-height: 1.1; }
+    .hero-pick-role { font-size: 8.5px; color: #cbd5e1; margin-top: 1px; }
+    .hero-pick-skill { font-size: 8.5px; color: #fde047; margin-top: 2px; }
+
+    /* Dual Active Skill Selector */
+    #hero-skill-picker {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+      width: 100%; max-width: 800px; margin-bottom: 5px;
+    }
+    @media (max-width: 540px) { #hero-skill-picker { grid-template-columns: 1fr; } }
+    .skill-pick {
+      padding: 6px 9px; text-align: left; background: #0f172a; border: 2px solid #334155;
+    }
+    .skill-pick.active {
+      border-color: var(--hc, #fde047); background: #182744;
+      box-shadow: 0 0 0 1px var(--hc, #fde047), inset 0 0 10px rgba(253,224,71,0.14);
+    }
+    .skill-pick-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 2px; }
+    .skill-pick-name { font-size: 11px; font-weight: 900; color: #fde047; }
+    .skill-pick-cd { font-size: 9px; color: #38bdf8; border: 1px solid #334155; padding: 0 4px; background: #090b12; }
+    .skill-pick-desc { font-size: 9.5px; color: #cbd5e1; font-weight: 400; line-height: 1.25; }
 
     /* 3 Map Selector Cards */
-    .map-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 780px; }
+    .map-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 800px; }
     @media (max-width: 600px) { .map-cards { grid-template-columns: 1fr; max-width: 340px; } }
-    .map-card { display: flex; flex-direction: column; padding: 7px; text-align: left; background: #111827; border: 2px solid #334155; }
+    .map-card { display: flex; flex-direction: column; padding: 6px; text-align: left; background: #111827; border: 2px solid #334155; }
     .map-card:hover, .map-card:focus-visible { border-color: #38bdf8; background: #162238; }
-    .map-thumb { width: 100%; aspect-ratio: 480 / 264; border: 1px solid #1e293b; margin-bottom: 5px; background: #090b12; }
-    .map-title { font-size: 12px; color: #fde047; margin-bottom: 1px; }
-    .map-sub { font-size: 9.5px; color: #cbd5e1; }
-    .map-best { font-size: 9.5px; color: #38bdf8; margin-top: 3px; }
+    .map-thumb { width: 100%; aspect-ratio: 480 / 264; border: 1px solid #1e293b; margin-bottom: 4px; background: #090b12; }
+    .map-title { font-size: 11.5px; color: #fde047; margin-bottom: 1px; }
+    .map-sub { font-size: 9px; color: #cbd5e1; }
+    .map-best { font-size: 9px; color: #38bdf8; margin-top: 2px; }
 
     /* ==================== GAME SHELL ==================== */
     #game-shell { display: flex; flex-direction: column; width: 100%; height: 100%; background: #07090f; }
@@ -91,16 +107,23 @@
     .stat-pill { display: inline-flex; align-items: center; gap: 3px; background: #161d31; border: 1px solid #334155; padding: 2px 6px; font-size: 11px; font-weight: 700; }
     .stat-energy { color: #fde047; } .stat-lives { color: #f87171; } .stat-wave { color: #38bdf8; } .stat-score { color: #a7f3d0; }
 
-    /* Live Hero Command Bar inside Top HUD */
+    /* Live Evolving Hero HUD Widget (HP + XP + Level Badge!) */
     .hero-hud-group {
       display: inline-flex; align-items: center; gap: 5px;
       background: #111b30; border: 1px solid #38bdf8; padding: 2px 6px; border-radius: 3px;
     }
-    #hero-hud-icon { width: 22px; height: 22px; object-fit: contain; }
-    .hero-hp-wrap { display: flex; flex-direction: column; gap: 1px; width: 62px; }
-    .hero-hp-track { width: 100%; height: 6px; background: #090b12; border: 1px solid #334155; }
+    #hero-hud-icon { width: 24px; height: 24px; object-fit: contain; }
+    #hero-lv-badge {
+      font-size: 9px; font-weight: 900; padding: 1px 4px; background: #0c4a6e;
+      border: 1px solid #38bdf8; color: #fde047;
+    }
+    #hero-lv-badge.ult { background: #7c2d12; border-color: #f97316; color: #ffffff; }
+    .hero-hp-wrap { display: flex; flex-direction: column; gap: 1px; width: 64px; }
+    .hero-hp-track { width: 100%; height: 5px; background: #090b12; border: 1px solid #334155; }
     #hero-hp-fill { height: 100%; width: 100%; background: #38bdf8; transition: width 0.12s linear; }
-    #hero-hp-text { font-size: 8.5px; color: #e2e8f0; text-align: center; }
+    .hero-xp-track { width: 100%; height: 3px; background: #090b12; }
+    #hero-xp-fill { height: 100%; width: 0%; background: #fde047; transition: width 0.18s ease; }
+    #hero-hp-text { font-size: 8px; color: #e2e8f0; text-align: center; }
 
     .hud-controls { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
     .hud-btn { padding: 4px 7px; font-size: 10.5px; min-height: 29px; }
@@ -125,7 +148,7 @@
     #game-canvas { max-width: 100%; max-height: 100%; aspect-ratio: 480 / 264; width: auto; height: 100%; border: 2px solid #1e293b; box-shadow: 0 0 24px rgba(14,165,233,0.15); }
     @media (max-aspect-ratio: 480/320) { #game-canvas { width: 100%; height: auto; } }
 
-    /* Tower Inspector with Dual Lv3 Branch Choices! */
+    /* Tower Inspector with Repair, Rebuild, and Dual Lv3 Branches */
     #tower-inspector {
       position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); z-index: 15;
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
@@ -137,13 +160,12 @@
     #insp-stats { font-size: 9.5px; color: #94a3b8; }
     .insp-btn { padding: 5px 8px; font-size: 10.5px; min-height: 32px; }
     #btn-upgrade { background: #14532d; border-color: #22c55e; color: #dcfce7; }
+    #btn-repair { background: #065f46; border-color: #34d399; color: #d1fae5; }
+    #btn-rebuild { background: #9a3412; border-color: #f97316; color: #fef08a; }
     #btn-sell { background: #450a0a; border-color: #ef4444; color: #fecaca; }
 
     #branch-choices { display: flex; gap: 6px; flex-wrap: wrap; }
-    .branch-btn {
-      display: flex; flex-direction: column; align-items: flex-start; padding: 4px 8px;
-      text-align: left; min-width: 148px;
-    }
+    .branch-btn { display: flex; flex-direction: column; align-items: flex-start; padding: 4px 8px; text-align: left; min-width: 146px; }
     #btn-branch-a { background: #0c3554; border-color: #38bdf8; color: #e0f2fe; }
     #btn-branch-b { background: #4a1034; border-color: #f472b6; color: #fce7f3; }
     .br-title { font-size: 10.5px; font-weight: 900; color: #fde047; }
@@ -159,7 +181,7 @@
     .tower-name { font-size: 9px; color: #f8fafc; line-height: 1.1; }
     .tower-cost { font-size: 9.5px; color: #fde047; line-height: 1.1; }
 
-    /* ==================== MODALS & 3-TAB DOSSIER ==================== */
+    /* ==================== MODALS & 3-TAB DOSSIER (4-STAGE EVO STRIP) ==================== */
     .modal-overlay { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(5,7,12,0.86); padding: 12px; }
     .modal-box { width: 100%; max-width: 360px; background: #111827; border: 3px solid #38bdf8; padding: 18px; text-align: center; box-shadow: 0 8px 30px rgba(0,0,0,0.8); }
     .modal-box h2 { font-size: 20px; margin-bottom: 8px; color: #fde047; }
@@ -169,7 +191,7 @@
     .btn-primary { background: #0369a1; border-color: #38bdf8; }
 
     #dossier-overlay { z-index: 50; }
-    .dossier-shell { display: flex; flex-direction: column; width: 100%; max-width: 840px; max-height: 92vh; background: #0b1120; border: 3px solid #38bdf8; box-shadow: 0 0 36px rgba(14,165,233,0.25); overflow: hidden; }
+    .dossier-shell { display: flex; flex-direction: column; width: 100%; max-width: 860px; max-height: 92vh; background: #0b1120; border: 3px solid #38bdf8; box-shadow: 0 0 36px rgba(14,165,233,0.25); overflow: hidden; }
     .dossier-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: #111a30; border-bottom: 2px solid #1e293b; flex-wrap: wrap; }
     .dossier-title-group h2 { font-size: 15px; color: #fde047; letter-spacing: 1px; }
     #dossier-summary { font-size: 9.5px; color: #38bdf8; margin-top: 2px; }
@@ -183,13 +205,17 @@
     .dossier-card.hero-card { border-color: #0369a1; background: #0e1a2e; }
     .dossier-portrait { width: 74px; height: 74px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle, #1e293b 0%, #090b12 80%); border: 2px solid #38bdf8; padding: 4px; }
     .boss-card .dossier-portrait { width: 92px; height: 92px; background: radial-gradient(circle, #3b0a18 0%, #090b12 82%); }
-    .hero-portrait { width: 84px; height: 84px; background: radial-gradient(circle, #102a4a 0%, #090b12 82%); }
     .dossier-sprite { width: 100%; height: 100%; object-fit: contain; }
+    .evo-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 6px 0; }
+    .evo-cell { display: flex; flex-direction: column; align-items: center; background: #090b12; border: 1px solid #334155; padding: 4px 2px; }
+    .evo-cell.evo-ult { border-color: #f97316; background: radial-gradient(circle, #431407 0%, #090b12 80%); }
+    .evo-sprite { width: 52px; height: 52px; object-fit: contain; }
+    .evo-cell span { font-size: 8.5px; color: #fde047; margin-top: 2px; font-weight: 700; }
     .dossier-body { flex: 1; min-width: 0; }
     .dossier-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
     .dossier-name { font-size: 12.5px; font-weight: 900; color: #f8fafc; }
     .dossier-badge { font-size: 9px; border: 1px solid #38bdf8; padding: 1px 5px; background: rgba(9,11,18,0.7); }
-    .dossier-code { font-size: 9.5px; color: #38bdf8; margin: 2px 0 5px; }
+    .dossier-code { font-size: 9.5px; color: #38bdf8; margin: 2px 0 4px; }
     .dossier-stats { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 5px; }
     .dossier-stats span { font-size: 9px; background: #0b1120; border: 1px solid #334155; padding: 1px 5px; color: #fde047; }
     .dossier-traits, .dossier-weak { font-size: 10px; color: #cbd5e1; margin-bottom: 2px; line-height: 1.3; }
@@ -198,20 +224,23 @@
   </style>
 </head>
 <body>
-  <!-- MAIN MENU: PICK 1 HERO TITAN + PICK MAP -->
+  <!-- MAIN MENU: 1) HERO PICK -> 2) SKILL PICK -> 3) MAP PICK -->
   <div id="menu-overlay">
     <div class="menu-top-row">
       <div class="menu-title-block">
-        <div class="menu-badge">PROJETO MONARCH // HERO EDITION v3.0</div>
+        <div class="menu-badge">PROJETO MONARCH // EVOLUTION &amp; DESTRUCTION v4.0</div>
         <h1 class="menu-title">KAIJU DEFENSE</h1>
       </div>
       <button id="btn-menu-dossier" type="button">📖 DOSSIÊ MONARCH</button>
     </div>
 
-    <div class="menu-section-label">1. ESCOLHA SEU TITÃ HERÓI (1 POR BATALHA — MÓVEL COM HABILIDADE ESPECIAL)</div>
+    <div class="menu-section-label">1. ESCOLHA SEU TITÃ HERÓI (COMEÇA NV.1 E EVOLUI VISUALMENTE ATÉ NV.10 ULTIMATE)</div>
     <div id="hero-select-grid"></div>
 
-    <div class="menu-section-label">2. ESCOLHA O SETOR DE DEFESA (6 TORRES HUMANAS COM EVOLUÇÃO DUPLA NV.3)</div>
+    <div id="skill-picker-label" class="menu-section-label">2. ESCOLHA A HABILIDADE ESPECIAL DO TITÃ</div>
+    <div id="hero-skill-picker"></div>
+
+    <div class="menu-section-label">3. ESCOLHA O SETOR (TORRES SOFREM DANO DOS KAIJUS E PODEM SER RECONSTRUÍDAS)</div>
     <div id="map-cards" class="map-cards"></div>
   </div>
 
@@ -219,17 +248,18 @@
   <div id="game-shell" class="hidden">
     <div class="hud-top">
       <div class="hud-stats">
-        <span class="stat-pill stat-energy">⚡<span id="hud-energy">190</span></span>
+        <span class="stat-pill stat-energy">⚡<span id="hud-energy">195</span></span>
         <span class="stat-pill stat-lives">♥<span id="hud-lives">20</span></span>
         <span class="stat-pill stat-wave">ONDA <span id="hud-wave">1/15</span></span>
         <span class="stat-pill stat-score">PTS <span id="hud-score">0</span></span>
 
-        <!-- Live Allied Hero Titan Widget -->
         <div class="hero-hud-group">
-          <canvas id="hero-hud-icon" width="28" height="28"></canvas>
+          <canvas id="hero-hud-icon" width="32" height="32"></canvas>
+          <span id="hero-lv-badge">NV.1</span>
           <div class="hero-hp-wrap">
             <div class="hero-hp-track"><div id="hero-hp-fill"></div></div>
-            <div id="hero-hp-text">860/860</div>
+            <div class="hero-xp-track"><div id="hero-xp-fill"></div></div>
+            <div id="hero-hp-text">620/620</div>
           </div>
           <button id="btn-hero-move" class="hud-btn" type="button" title="Mover Herói">⚑ MOVER</button>
           <button id="btn-hero-skill" class="hud-btn" type="button">★ ESPECIAL</button>
@@ -254,12 +284,13 @@
     <div class="stage-wrap">
       <canvas id="game-canvas"></canvas>
 
-      <!-- Selected Tower Inspector with Dual Lv3 Specialization Choices -->
       <div id="tower-inspector" class="hidden">
         <div class="insp-info">
           <div id="insp-name">Bateria Maser</div>
-          <div id="insp-stats">DANO 16</div>
+          <div id="insp-stats">HP 160/160</div>
         </div>
+        <button id="btn-rebuild" class="insp-btn hidden" type="button">🔧 RECONSTRUIR</button>
+        <button id="btn-repair" class="insp-btn hidden" type="button">🔧 REPARAR</button>
         <button id="btn-upgrade" class="insp-btn" type="button">▲ EVOLUIR NV.2</button>
         <div id="branch-choices" class="hidden">
           <button id="btn-branch-a" class="branch-btn" type="button"></button>
@@ -272,7 +303,7 @@
     </div>
 
     <div class="hud-bottom">
-      <div id="build-tip">Construa torres humanas Monarch e comande seu Titã Herói!</div>
+      <div id="build-tip">Proteja suas torres e evolua seu Titã do Nv.1 até a Forma Ultimate Nv.10!</div>
       <div id="tower-bar"></div>
     </div>
   </div>
@@ -299,7 +330,7 @@
       <div class="modal-actions">
         <button id="btn-endless" class="btn-primary hidden" type="button">∞ CONTINUAR MODO INFINITO</button>
         <button id="btn-retry" class="btn-primary" type="button">↻ JOGAR NOVAMENTE</button>
-        <button id="btn-result-menu" type="button">⌂ TROCAR HERÓI / MAPA</button>
+        <button id="btn-result-menu" type="button">⌂ TROCAR HERÓI / HABILIDADE</button>
       </div>
     </div>
   </div>
@@ -309,13 +340,13 @@
     <div class="dossier-shell">
       <div class="dossier-header">
         <div class="dossier-title-group">
-          <h2>📖 DOSSIÊ MONARCH — HERÓIS, TORRES &amp; KAIJUS</h2>
+          <h2>📖 DOSSIÊ MONARCH — EVOLUÇÕES, TORRES &amp; KAIJUS</h2>
           <div id="dossier-summary">ARQUIVO MONARCH</div>
         </div>
         <button id="btn-close-dossier" class="hud-btn" type="button">✕ FECHAR</button>
       </div>
       <div class="dossier-tabs">
-        <button id="tab-heroes" class="dossier-tab active" type="button">TITÃS HERÓIS (4)</button>
+        <button id="tab-heroes" class="dossier-tab active" type="button">TITÃS HERÓIS (4 × 4 FORMAS)</button>
         <button id="tab-towers" class="dossier-tab" type="button">TORRES MONARCH (6)</button>
         <button id="tab-enemies" class="dossier-tab" type="button">AMEAÇAS KAIJU (11)</button>
       </div>

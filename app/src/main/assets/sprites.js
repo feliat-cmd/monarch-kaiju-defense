@@ -1,10 +1,8 @@
 /* ==========================================================================
-   MONARCH: KAIJU DEFENSE (v3.0) — Ultra-Detailed Pixel Art Sprite Engine
-   - 6 Human Monarch Towers (base + Lv3A + Lv3B distinct visual sprites!)
-   - 4 Larger, Detailed Allied Titan Heroes: Godzilla (28x28), Kong (28x28),
-     Shimo (30x26), Mothra (30x26)
-   - 7 Kaiju Enemies + 4 Colossal Bosses: Gigan (32x32), Mechagodzilla (36x36),
-     King Ghidorah (48x44), Destoroyah (48x44)
+   MONARCH: KAIJU DEFENSE (v4.0) — Ultra-Detailed Pixel Art Sprite Engine
+   - 6 Human Monarch Towers (base + Lv3A + Lv3B + Smoking Ruin Sprite!)
+   - 4 Allied Titan Heroes x 4 Visual Evolution Tiers (Lv1, Lv3, Lv6, Lv10 ULTIMATE!)
+   - 7 Kaiju Enemies + 4 Colossal Bosses (Gigan, Mechagodzilla, Ghidorah, Destoroyah)
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -56,358 +54,306 @@
     c.width = w; c.height = h;
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = false;
-    const px = (x, y, col, rw, rh) => {
-      ctx.fillStyle = col;
-      ctx.fillRect(Math.round(x), Math.round(y), rw || 1, rh || 1);
-    };
+    const px = (x, y, col, rw, rh) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x), Math.round(y), rw || 1, rh || 1); };
     const poly = (pts, col) => {
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
-      ctx.closePath();
-      ctx.fill();
+      ctx.closePath(); ctx.fill();
     };
     drawFn(px, poly, ctx);
     return c;
   }
 
-  // =========================================================================
-  // 6 HUMAN MONARCH TOWERS (16x16 — Base + Distinct Lv3A & Lv3B Variants!)
-  // =========================================================================
-
-  // 1. MASER BATTERY (Electric Cannon)
-  const MASER_BASE = [
-    '................','.....KKKKKK.....','....KssSSssK....','...KsKBBBBKsK...',
-    '...KsKBCCBKsK...','..KggKBBBBKggK..','..KgSKKKKKKSgK..','..KgSssSSssSgK..',
-    '..KggKKKKKKggK..','.KKddKggggKddKK.','.KdkdKgsSgKdkdK.','.KdkdKggggKdkdK.',
-    '.KKddKKKKKKddKK.','..KKKKKKKKKKKK..','................','................',
-  ];
-  const MASER_3A = [ // Arco Tesla (Twin electric coils!)
-    '..KK........KK..','.KCCK.KKKK.KCCK.','.KBBKKsSSsKKBBK.','..KBsKBBBBKsBK..',
-    '..KgsKBWWBKgsk..','..KggKBBBBKggK..','..KgSKKKKKKSgK..','..KgSssBBssSgK..',
-    '..KggKKKKKKggK..','.KKddKggggKddKK.','.KdkdKgsSgKdkdK.','.KdkdKggggKdkdK.',
-    '.KKddKKKKKKddKK.','..KKKKKKKKKKKK..','................','................',
-  ];
-  const MASER_3B = [ // Super Maser Foco (Heavy Gold/Cyan Beam Dish)
-    '....KKKKKKKK....','...KYYBBBBYYK...','..KYsKBWWBKsYK..','..KYsKBCCBKsYK..',
-    '..KggKBBBBKggK..','..KgSKKKKKKSgK..','..KgSYsSSsYSgK..','..KggKKKKKKggK..',
-    '.KKddKggggKddKK.','.KdkdKgYYgKdkdK.','.KdkdKggggKdkdK.','.KKddKKKKKKddKK.',
-    '..KKKKKKKKKKKK..','................','................','................',
-  ];
-
-  // 2. CRYO-32 OUTPOST (Frost Emitter)
-  const CRYO_BASE = [
-    '................','......KCCK......','.....KCICCK.....','....KIiCCiIK....',
-    '...KIiiCCiiIK...','...KiiKKKKiiK...','..KssKIiiIKssK..','..KsSKIIIIKSsK..',
-    '..KggKKKKKKggK..','.KggdKiiIIKdggK.','.KgddKiiiiKddgK.','.KgggKKKKKKgggK.',
-    '..KKddggggddKK..','...KKKKKKKKKK...','................','................',
-  ];
-  const CRYO_3A = [ // Zero Absoluto (Giant white frost crystal spire)
-    '......KWWK......','.....KWCWCK.....','....KCIWWICK....','...KCIiWWiICK...',
-    '..KCIiiCCiiICK..','..KssKKKKKKssK..','..KsSKCCCCKSsK..','..KggKKKKKKggK..',
-    '.KggdKCCCCKdggK.','.KgddKiiiiKddgK.','.KgggKKKKKKgggK.','..KKddggggddKK..',
-    '...KKKKKKKKKK...','................','................','................',
-  ];
-  const CRYO_3B = [ // Quebra-Gelo (Dual cryo-shatter cryo-violet emitter)
-    '....KK....KK....','...KCCK..KCCK...','..KCIIKKKKIICK..','..KIIuKWWKuIIK..',
-    '..KuuKKKKKKuuK..','..KssKIUUUKssK..','..KsSKIIIIKSsK..','..KggKKKKKKggK..',
-    '.KggdKuuUUKdggK.','.KgddKiiiiKddgK.','.KgggKKKKKKgggK.','..KKddggggddKK..',
-    '...KKKKKKKKKK...','................','................','................',
-  ];
-
-  // 3. ORCA ARTILLERY (Heavy Missile / Mortar Battery)
-  const ORCA_BASE = [
-    '................','...KKK....KKK...','..KRRRK..KRRRK..','..KggRK..KgRRK..',
-    '..KgggKKKKgggK..','..KgsSKYYKSsgK..','..KgssKyyKssgK..','.KKgggKKKKgggKK.',
-    '.KddggssssggddK.','.KdkdgYKKYgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.',
+  // ==================== 6 HUMAN MONARCH TOWERS + RUINED SPRITES ====================
+  const TOWER_RUIN_1 = [
+    '................','................','................','.....KK.........',
+    '....KggK....K...','...KgdgK...KoK..','..KgddgKKKKOYK..','..KddggKggKOoK..',
+    '.KKddgKgggggKK..','.KdkdKgssgggdK..','.KdkdKggggdgdK..','.KddggggggggdK..',
     '.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................',
   ];
-  const ORCA_3A = [ // Salva Dupla (Quad twin rapid pods!)
-    '..KKK..KK..KKK..','.KOOOKKRRKKOOOK.','.KggOKKggKKOggK.','..KgggKKKKgggK..',
-    '..KgsSKYYKSsgK..','..KgssKyyKssgK..','.KKgggKKKKgggKK.','.KddggssssggddK.',
-    '.KdkdgYOOYgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.',
-    '..KKKKKKKKKKKK..','................','................','................',
-  ];
-  const ORCA_3B = [ // Morteiro Destruidor de Oxigênio (Massive Single Central Cannon!)
-    '.....KKKKKK.....','....KPPWWPPK....','...KPggggggPK...','...KPgPPPPgPK...',
-    '..KssKggggKssK..','..KsSKgYYgKSsK..','.KKgggKKKKgggKK.','.KddggssssggddK.',
-    '.KdkdgPKKPgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.',
-    '..KKKKKKKKKKKK..','................','................','................',
-  ];
-
-  // 4. RAILGUN BUNKER (G-Force Anti-Armor Electromagnetic Sniper)
-  const RAIL_BASE = [
-    '................','......KKKK......','.....KsSSsK.....','.....KgBBgK.....',
-    '....KKgBBgKK....','...KssgBBgssK...','..KsSSgBBgSSsK..','..KgggKKKKgggK..',
-    '.KKddgssssgddKK.','.KdkdgBBBBgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.',
+  const TOWER_RUIN_2 = [
+    '................','................','......K.........','.....KggK.......',
+    '....KgdgK..KoK..','...KgddgKKKOYK..','..KddggKggKYOK..','..KddgKgggggKK..',
+    '.KKddgKgggggdK..','.KdkdKgssgggdK..','.KdkdKggggdgdK..','.KddggggggggdK..',
     '.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................',
   ];
-  const RAIL_3A = [ // Railgun Perfurante (Extended hyper-velocity neon rail)
-    '......KCCK......','.....KsWWsK.....','.....KgCCgK.....','.....KgBBgK.....',
-    '....KKgBBgKK....','...KssgCCgssK...','..KsSSgBBgSSsK..','..KgggKKKKgggK..',
-    '.KKddgssssgddKK.','.KdkdgCCCCgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.',
-    '.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................',
-  ];
-  const RAIL_3B = [ // Metralhadora Gauss Pesada (Triple rotary barrels!)
-    '....KK.KK.KK....','...KsSKsSKsSK...','...KgYKgYKgYK...','...KgggKKgggK...',
-    '..KssgYYYYgssK..','..KsSSggggSSsK..','..KgggKKKKgggK..','.KKddgssssgddKK.',
-    '.KdkdgYYYYgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.',
-    '..KKKKKKKKKKKK..','................','................','................',
-  ];
 
-  // 5. SAM ANTI-AIR BATTERY (Guided Anti-Kaiju Flak/Missile Tower)
-  const SAM_BASE = [
-    '................','....KK....KK....','...KVVKKKKVVK...','..KgVgsSSsgVgK..',
-    '..KggKRRRRKggK..','..KgSKRYYRKSgK..','..KggKKKKKKggK..','.KKddKssssKddKK.',
-    '.KdkdKsVVsKdkdK.','.KdkdKssssKdkdK.','.KddKKKKKKKKddK.','..KKddddddddKK..',
-    '...KKKKKKKKKK...','................','................','................',
-  ];
-  const SAM_3A = [ // Enxame Stinger (4 micro-missile tubes!)
-    '..KK.KK..KK.KK..','.KRRKRRKKRRKRRK.','.KgVgsSSSSsgVgK.','..KggKYYYYKggK..',
-    '..KgSKRVVRKSgK..','..KggKKKKKKggK..','.KKddKssssKddKK.','.KdkdKsVVsKdkdK.',
-    '.KdkdKssssKdkdK.','.KddKKKKKKKKddK.','..KKddddddddKK..','...KKKKKKKKKK...',
-    '................','................','................','................',
-  ];
-  const SAM_3B = [ // Caça-Titã EMP (Giant Heavy Interceptor Rocket)
-    '......KKKK......','.....KRRRRK.....','....KRRYYRRK....','....KssBBssK....',
-    '...KsSKBBKSsK...','..KggKKKKKKggK..','.KKddKssssKddKK.','.KdkdKsBBsKdkdK.',
-    '.KdkdKssssKdkdK.','.KddKKKKKKKKddK.','..KKddddddddKK..','...KKKKKKKKKK...',
-    '................','................','................','................',
-  ];
-
-  // 6. MONARCH RADAR & GENERATOR STATION (Support Buff + Economy)
-  const RADAR_BASE = [
-    '................','.......KK.......','......KYYK......','....KKKggKKK....',
-    '...KssSYYSSsK...','..KsSssYYssSsK..','...KKggggggKK...','.....KggggK.....',
-    '...KKgsSSsgKK...','..KddgSyySgddK..','..KdkdggggdgdK..','..KddggggggddK..',
-    '..KKddddddddKK..','...KKKKKKKKKK...','................','................',
-  ];
-  const RADAR_3A = [ // Centro de Comando ORCA (Golden Satellite Dish!)
-    '......KWWK......','...KKKKYYKKKK...','..KYYsSYYSSYYK..','.KYsSssWWssSsYK.','..KYYggggggYYK..',
-    '....KKggggKK....','...KKgsYYsgKK...','..KddgSyySgddK..','..KdkdggggdgdK..',
-    '..KddggggggddK..','..KKddddddddKK..','...KKKKKKKKKK...','................',
-    '................','................','................',
-  ];
-  const RADAR_3B = [ // Reator Hollow Earth (Cyan/Pink Energy Dome!)
-    '.....KKKKKK.....','....KPCCCCPK....','...KPCWWWWCPK...','...KPCCCCCCPK...',
-    '..KssKKKKKKssK..','..KsSKPPPPKSsK..','..KggKKKKKKggK..','..KddgSCCSgddK..',
-    '..KdkdggggdgdK..','..KddggggggddK..','..KKddddddddKK..','...KKKKKKKKKK...',
-    '................','................','................','................',
-  ];
+  const MASER_BASE = ['................','.....KKKKKK.....','....KssSSssK....','...KsKBBBBKsK...','...KsKBCCBKsK...','..KggKBBBBKggK..','..KgSKKKKKKSgK..','..KgSssSSssSgK..','..KggKKKKKKggK..','.KKddKggggKddKK.','.KdkdKgsSgKdkdK.','.KdkdKggggKdkdK.','.KKddKKKKKKddKK.','..KKKKKKKKKKKK..','................','................'];
+  const MASER_3A = ['..KK........KK..','.KCCK.KKKK.KCCK.','.KBBKKsSSsKKBBK.','..KBsKBBBBKsBK..','..KgsKBWWBKgsk..','..KggKBBBBKggK..','..KgSKKKKKKSgK..','..KgSssBBssSgK..','..KggKKKKKKggK..','.KKddKggggKddKK.','.KdkdKgsSgKdkdK.','.KdkdKggggKdkdK.','.KKddKKKKKKddKK.','..KKKKKKKKKKKK..','................','................'];
+  const MASER_3B = ['....KKKKKKKK....','...KYYBBBBYYK...','..KYsKBWWBKsYK..','..KYsKBCCBKsYK..','..KggKBBBBKggK..','..KgSKKKKKKSgK..','..KgSYsSSsYSgK..','..KggKKKKKKggK..','.KKddKggggKddKK.','.KdkdKgYYgKdkdK.','.KdkdKggggKdkdK.','.KKddKKKKKKddKK.','..KKKKKKKKKKKK..','................','................','................'];
+  const CRYO_BASE = ['................','......KCCK......','.....KCICCK.....','....KIiCCiIK....','...KIiiCCiiIK...','...KiiKKKKiiK...','..KssKIiiIKssK..','..KsSKIIIIKSsK..','..KggKKKKKKggK..','.KggdKiiIIKdggK.','.KgddKiiiiKddgK.','.KgggKKKKKKgggK.','..KKddggggddKK..','...KKKKKKKKKK...','................','................'];
+  const CRYO_3A = ['......KWWK......','.....KWCWCK.....','....KCIWWICK....','...KCIiWWiICK...','..KCIiiCCiiICK..','..KssKKKKKKssK..','..KsSKCCCCKSsK..','..KggKKKKKKggK..','.KggdKCCCCKdggK.','.KgddKiiiiKddgK.','.KgggKKKKKKgggK.','..KKddggggddKK..','...KKKKKKKKKK...','................','................','................'];
+  const CRYO_3B = ['....KK....KK....','...KCCK..KCCK...','..KCIIKKKKIICK..','..KIIuKWWKuIIK..','..KuuKKKKKKuuK..','..KssKIUUUKssK..','..KsSKIIIIKSsK..','..KggKKKKKKggK..','.KggdKuuUUKdggK.','.KgddKiiiiKddgK.','.KgggKKKKKKgggK.','..KKddggggddKK..','...KKKKKKKKKK...','................','................','................'];
+  const ORCA_BASE = ['................','...KKK....KKK...','..KRRRK..KRRRK..','..KggRK..KgRRK..','..KgggKKKKgggK..','..KgsSKYYKSsgK..','..KgssKyyKssgK..','.KKgggKKKKgggKK.','.KddggssssggddK.','.KdkdgYKKYgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................'];
+  const ORCA_3A = ['..KKK..KK..KKK..','.KOOOKKRRKKOOOK.','.KggOKKggKKOggK.','..KgggKKKKgggK..','..KgsSKYYKSsgK..','..KgssKyyKssgK..','.KKgggKKKKgggKK.','.KddggssssggddK.','.KdkdgYOOYgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................','................'];
+  const ORCA_3B = ['.....KKKKKK.....','....KPPWWPPK....','...KPggggggPK...','...KPgPPPPgPK...','..KssKggggKssK..','..KsSKgYYgKSsK..','.KKgggKKKKgggKK.','.KddggssssggddK.','.KdkdgPKKPgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................','................'];
+  const RAIL_BASE = ['................','......KKKK......','.....KsSSsK.....','.....KgBBgK.....','....KKgBBgKK....','...KssgBBgssK...','..KsSSgBBgSSsK..','..KgggKKKKgggK..','.KKddgssssgddKK.','.KdkdgBBBBgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................'];
+  const RAIL_3A = ['......KCCK......','.....KsWWsK.....','.....KgCCgK.....','.....KgBBgK.....','....KKgBBgKK....','...KssgCCgssK...','..KsSSgBBgSSsK..','..KgggKKKKgggK..','.KKddgssssgddKK.','.KdkdgCCCCgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................'];
+  const RAIL_3B = ['....KK.KK.KK....','...KsSKsSKsSK...','...KgYKgYKgYK...','...KgggKKgggK...','..KssgYYYYgssK..','..KsSSggggSSsK..','..KgggKKKKgggK..','.KKddgssssgddKK.','.KdkdgYYYYgdgdK.','.KdkdggggggdgdK.','.KddggggggggddK.','.KKddddddddddKK.','..KKKKKKKKKKKK..','................','................','................'];
+  const SAM_BASE = ['................','....KK....KK....','...KVVKKKKVVK...','..KgVgsSSsgVgK..','..KggKRRRRKggK..','..KgSKRYYRKSgK..','..KggKKKKKKggK..','.KKddKssssKddKK.','.KdkdKsVVsKdkdK.','.KdkdKssssKdkdK.','.KddKKKKKKKKddK.','..KKddddddddKK..','...KKKKKKKKKK...','................','................','................'];
+  const SAM_3A = ['..KK.KK..KK.KK..','.KRRKRRKKRRKRRK.','.KgVgsSSSSsgVgK.','..KggKYYYYKggK..','..KgSKRVVRKSgK..','..KggKKKKKKggK..','.KKddKssssKddKK.','.KdkdKsVVsKdkdK.','.KdkdKssssKdkdK.','.KddKKKKKKKKddK.','..KKddddddddKK..','...KKKKKKKKKK...','................','................','................','................'];
+  const SAM_3B = ['......KKKK......','.....KRRRRK.....','....KRRYYRRK....','....KssBBssK....','...KsSKBBKSsK...','..KggKKKKKKggK..','.KKddKssssKddKK.','.KdkdKsBBsKdkdK.','.KdkdKssssKdkdK.','.KddKKKKKKKKddK.','..KKddddddddKK..','...KKKKKKKKKK...','................','................','................','................'];
+  const RADAR_BASE = ['................','.......KK.......','......KYYK......','....KKKggKKK....','...KssSYYSSsK...','..KsSssYYssSsK..','...KKggggggKK...','.....KggggK.....','...KKgsSSsgKK...','..KddgSyySgddK..','..KdkdggggdgdK..','..KddggggggddK..','..KKddddddddKK..','...KKKKKKKKKK...','................','................'];
+  const RADAR_3A = ['......KWWK......','...KKKKYYKKKK...','..KYYsSYYSSYYK..','.KYsSssWWssSsYK.','..KYYggggggYYK..','....KKggggKK....','...KKgsYYsgKK...','..KddgSyySgddK..','..KdkdggggdgdK..','..KddggggggddK..','..KKddddddddKK..','...KKKKKKKKKK...','................','................','................','................'];
+  const RADAR_3B = ['.....KKKKKK.....','....KPCCCCPK....','...KPCWWWWCPK...','...KPCCCCCCPK...','..KssKKKKKKssK..','..KsSKPPPPKSsK..','..KggKKKKKKggK..','..KddgSCCSgddK..','..KdkdggggdgdK..','..KddggggggddK..','..KKddddddddKK..','...KKKKKKKKKK...','................','................','................','................'];
 
   // =========================================================================
-  // 4 LARGER, ULTRA-DETAILED ALLIED TITAN HEROES (Facing Right; auto-flipped)
+  // 4 ALLIED TITAN HEROES x 4 EVOLUTION TIERS (tier 0=Lv1, 1=Lv3, 2=Lv6, 3=Lv10 ULTIMATE!)
   // =========================================================================
 
-  // HERO 1: GODZILLA (28x28 — King of the Monsters with Glowing Dorsal Spines!)
-  function buildHeroGodzilla(frame) {
-    return makeCanvasSprite(28, 28, (px) => {
+  // HERO 1: GODZILLA (Tier 0: Simple Charcoal | Tier 1: Atomic Blue Spines | Tier 2: Evolved Pink | Tier 3: BURNING ULTIMATE!)
+  function buildHeroGodzilla(tier, frame) {
+    return makeCanvasSprite(32, 32, (px) => {
       const f = frame === 1;
       const step = f ? 1 : 0;
 
-      // Powerful Sweeping Charcoal Tail
-      px(0, 19 + step, '#090b12', 11, 5);
-      px(1, 20 + step, '#1e293b', 9, 3);
-      px(2, 20 + step, '#334155', 6, 1);
+      // Color schemes by evolution tier!
+      const bodyDark = tier === 3 ? '#581c0c' : '#1e293b';
+      const bodyMid = tier === 3 ? '#9a3412' : (tier === 2 ? '#334155' : '#293548');
+      const scaleHi = tier === 3 ? '#ea580c' : '#475569';
+      const spineOuter = tier === 0 ? '#475569' : (tier === 1 ? '#0ea5e9' : (tier === 2 ? '#db2777' : '#f97316'));
+      const spineInner = tier === 0 ? '#64748b' : (tier === 1 ? (f ? '#ffffff' : '#a5f3fc') : (tier === 2 ? (f ? '#ffffff' : '#f472b6') : (f ? '#ffffff' : '#fde047')));
+      const eyeCol = tier === 0 ? '#fde047' : (tier === 1 ? '#38bdf8' : (tier === 2 ? '#f472b6' : '#ffffff'));
 
-      // Iconic Jagged Glowing Atomic Dorsal Plates!
+      // Sweeping Tail (longer & glowing at higher tiers!)
+      px(0, 21 + step, '#090b12', 12, 5);
+      px(1, 22 + step, bodyDark, 10, 3);
+      px(2, 22 + step, bodyMid, 7, 1);
+      if (tier >= 2) px(1, 21 + step, spineOuter, 3, 2); // tail crystal/flame spikes!
+
+      // Dorsal Spines (Small/simple at Lv1 -> Bigger glowing at Lv3 -> Jagged Pink at Lv6 -> Massive Blazing Crown at Lv10!)
+      const spSize = tier === 0 ? 0 : (tier === 1 ? 1 : (tier === 2 ? 2 : 3));
       const spines = [
-        [8, 3, 4, 4],
-        [6, 7, 5, 4],
-        [5, 11, 5, 4],
-        [5, 15, 5, 4],
+        [9, 4, 3 + spSize, 4],
+        [7, 8, 4 + spSize, 4],
+        [6, 13, 4 + spSize, 4],
+        [6, 18, 4 + spSize, 4],
       ];
       for (const [sx, sy, sw, sh] of spines) {
-        px(sx - 1, sy - 1, '#090b12', sw + 2, sh + 2);
-        px(sx, sy, f ? '#38bdf8' : '#0ea5e9', sw, sh);
-        px(sx + 1, sy, f ? '#ffffff' : '#a5f3fc', sw - 2, sh - 2);
+        px(sx - spSize, sy - 1, '#090b12', sw + 2, sh + 2);
+        px(sx - spSize + 1, sy, spineOuter, sw, sh);
+        px(sx - spSize + 2, sy, spineInner, Math.max(1, sw - 2), Math.max(1, sh - 2));
       }
 
-      // Muscular Charcoal Torso & Armored Belly Scales
-      px(9, 8, '#090b12', 11, 14);
-      px(10, 9, '#1e293b', 9, 12);
-      px(11, 9, '#334155', 7, 10);
-      // Ribbed chest scales
-      px(14, 11, '#475569', 4, 2);
-      px(14, 14, '#475569', 4, 2);
-      px(14, 17, '#475569', 4, 2);
-      if (f) { px(13, 12, '#38bdf8', 2, 1); px(13, 15, '#38bdf8', 2, 1); }
+      // Muscular Torso
+      px(10, 9, '#090b12', 12, 16);
+      px(11, 10, bodyDark, 10, 14);
+      px(12, 10, bodyMid, 8, 12);
+      px(15, 12, scaleHi, 4, 2);
+      px(15, 15, scaleHi, 4, 2);
+      px(15, 18, scaleHi, 4, 2);
 
-      // Fierce Godzilla Head & Roaring Jaw
-      px(12, 2, '#090b12', 11, 7);
-      px(13, 3, '#1e293b', 9, 5);
-      px(14, 3, '#334155', 7, 3);
-      px(15, 3, '#475569', 4, 1); // brow ridge
-      // Fierce glowing eye
-      px(18, 4, f ? '#a5f3fc' : '#fde047', 2, 1);
-      // Open atomic jaw on frame 2
-      px(18, 7, '#090b12', 6, f ? 3 : 2);
-      px(19, 7, f ? '#38bdf8' : '#475569', 4, f ? 2 : 1);
-      if (f) px(20, 7, '#ffffff', 2, 1); // atomic charge inside mouth!
+      // Glowing Energy Cracks / Burning Veins at Lv6 & Lv10!
+      if (tier === 2) {
+        px(13, 13, '#f472b6', 3, 1); px(14, 16, '#fbcfe8', 3, 1); px(13, 19, '#db2777', 3, 1);
+      } else if (tier === 3) {
+        // Burning Godzilla molten chest & pulsing fire aura!
+        px(12, 11, '#f97316', 7, 10);
+        px(13, 12, '#fde047', 5, 7);
+        px(14, 14, f ? '#ffffff' : '#fde047', 3, 4);
+        // Fire wisps floating off shoulders!
+        px(10, 6 - step, '#f97316', 3, 3); px(11, 5 - step, '#fde047', 1, 2);
+        px(20, 8 + step, '#f97316', 3, 3); px(21, 7 + step, '#fde047', 1, 2);
+      }
 
-      // Clawed Forearms
-      px(17, 12, '#090b12', 6, 4);
-      px(18, 13, '#334155', 4, 2);
-      px(21, 13, '#e2e8f0', 2, 2); // claws
+      // Fierce Godzilla Head & Jaw
+      px(13, 3, '#090b12', 12, 7);
+      px(14, 4, bodyDark, 10, 5);
+      px(15, 4, bodyMid, 8, 3);
+      if (tier >= 2) px(15, 2, spineOuter, 4, 2); // head crest spikes at Lv6+!
+      px(19, 5, eyeCol, 2, 1);
+      px(19, 8, '#090b12', 6, f ? 3 : 2);
+      px(20, 8, (f && tier >= 1) ? spineOuter : scaleHi, 4, f ? 2 : 1);
+      if (f && tier >= 1) px(21, 8, '#ffffff', 2, 1);
+
+      // Clawed Forearms (Armored/Burning at higher tiers!)
+      px(18, 13, '#090b12', 7, 4);
+      px(19, 14, tier === 3 ? '#ea580c' : bodyMid, 5, 2);
+      px(23, 14, tier >= 2 ? spineInner : '#e2e8f0', 2, 2);
 
       // Heavy Pillar Legs
       const l1 = f ? 1 : 0, l2 = f ? 0 : 1;
-      px(9 + l2, 21, '#090b12', 5, 6);
-      px(10 + l2, 22, '#1e293b', 3, 4);
-      px(10 + l2, 25, '#cbd5e1', 4, 1);
-      px(15 + l1, 21, '#090b12', 6, 6);
-      px(16 + l1, 22, '#334155', 4, 4);
-      px(17 + l1, 25, '#e2e8f0', 4, 1);
+      px(10 + l2, 24, '#090b12', 5, 6); px(11 + l2, 25, bodyDark, 3, 4); px(11 + l2, 28, tier === 3 ? '#fde047' : '#cbd5e1', 4, 1);
+      px(16 + l1, 24, '#090b12', 6, 6); px(17 + l1, 25, bodyMid, 4, 4); px(18 + l1, 28, tier === 3 ? '#fde047' : '#e2e8f0', 4, 1);
     });
   }
 
-  // HERO 2: KONG (28x28 — Hollow Earth Guardian with Glowing Dorsal Axe & B.E.A.S.T Gauntlet!)
-  function buildHeroKong(frame) {
-    return makeCanvasSprite(28, 28, (px) => {
+  // HERO 2: KONG (Tier 0: Unarmed Skull Island | Tier 1: Bone Axe | Tier 2: Atomic Axe + B.E.A.S.T Gauntlet | Tier 3: KING KONG IMPERIAL ULTIMATE!)
+  function buildHeroKong(tier, frame) {
+    return makeCanvasSprite(32, 32, (px) => {
       const f = frame === 1;
       const swing = f ? 2 : 0;
 
-      // Broad Silverback / Dark Fur Shoulders & Torso
-      px(5, 8, '#090b12', 14, 13);
-      px(6, 9, '#3f2310', 12, 11);
-      px(7, 9, '#6b3a1e', 10, 9);
-      px(9, 11, '#9a5b32', 7, 6); // muscular chest
-      px(10, 12, '#b45309', 5, 3); // chest scar & highlight
-      px(11, 13, '#ef4444', 3, 1); // iconic battle scar!
+      // Broad Torso & Fur (Darker/grayer alpha beard as he levels!)
+      px(7, 10, '#090b12', 14, 14);
+      px(8, 11, '#3f2310', 12, 12);
+      px(9, 11, '#6b3a1e', 10, 10);
+      px(11, 13, '#9a5b32', 7, 6);
+      if (tier >= 1) px(13, 15, '#ef4444', 3, 1); // battle scar at Lv3+
 
-      // Bearded Kong Head & Fierce Brow
-      px(8, 2, '#090b12', 10, 7);
-      px(9, 3, '#3f2310', 8, 5);
-      px(10, 3, '#6b3a1e', 6, 3);
-      px(11, 5, '#9a5b32', 5, 3); // face & beard
-      px(12, 4, '#090b12', 2, 1); px(15, 4, '#090b12', 2, 1);
-      px(12, 4, '#fde047', 1, 1); px(15, 4, '#fde047', 1, 1); // fierce amber eyes
-      px(12, 7, '#d6d3d1', 4, 1); // silvered beard
+      // Lv10 ULTIMATE: Golden Hollow Earth Royal Pauldrons & War Paint!
+      if (tier === 3) {
+        px(6, 9, '#090b12', 6, 5); px(7, 10, '#eab308', 4, 3); px(8, 10, '#fde047', 2, 1);
+        px(17, 9, '#090b12', 6, 5); px(18, 10, '#eab308', 4, 3); px(19, 10, '#fde047', 2, 1);
+        px(12, 14, '#38bdf8', 5, 1); // glowing blue Hollow Earth war marking
+      }
 
-      // Back Arm — YELLOW B.E.A.S.T POWER GAUNTLET!
-      px(3, 12 + swing, '#090b12', 5, 9);
-      px(4, 13 + swing, '#6b3a1e', 3, 4);
-      px(3, 16 + swing, '#eab308', 5, 5); // B.E.A.S.T Gauntlet!
-      px(4, 17 + swing, '#fde047', 3, 3);
-      px(4, 18 + swing, '#38bdf8', 2, 1); // electric knuckle core
+      // Head & Silverback Beard
+      px(10, 4, '#090b12', 10, 7);
+      px(11, 5, '#3f2310', 8, 5);
+      px(12, 5, '#6b3a1e', 6, 3);
+      px(13, 7, '#9a5b32', 5, 3);
+      px(14, 6, '#fde047', 1, 1); px(17, 6, '#fde047', 1, 1);
+      if (tier >= 2) px(14, 9, '#e2e8f0', 4, 1); // distinguished alpha beard at Lv6+
+      if (tier === 3) { // Imperial Titan Crown Crest!
+        px(12, 2, '#090b12', 6, 3); px(13, 3, '#f59e0b', 4, 2); px(14, 2, '#fde047', 2, 2);
+      }
 
-      // Front Arm Wielding the GLOWING ATOMIC DORSAL AXE!
-      px(16, 11 - swing, '#090b12', 6, 5);
-      px(17, 12 - swing, '#6b3a1e', 4, 3);
-      // Bone Handle
-      px(20, 6 - swing, '#090b12', 3, 14);
-      px(21, 7 - swing, '#d6d3d1', 1, 12);
-      // Glowing Godzilla Dorsal Axe Blade!
-      px(21, 2 - swing, '#090b12', 6, 8);
-      px(22, 3 - swing, '#0ea5e9', 4, 6);
-      px(23, 3 - swing, '#38bdf8', 3, 5);
-      px(24, 4 - swing, f ? '#ffffff' : '#a5f3fc', 2, 3);
+      // Back Arm (Lv1-5 bare fur | Lv6+ B.E.A.S.T Yellow Gauntlet | Lv10 Electric Super Gauntlet!)
+      px(4, 13 + swing, '#090b12', 5, 10);
+      px(5, 14 + swing, '#6b3a1e', 3, 8);
+      if (tier >= 2) {
+        px(3, 17 + swing, '#090b12', 7, 7);
+        px(4, 18 + swing, '#eab308', 5, 5);
+        px(5, 19 + swing, '#fde047', 3, 3);
+        px(5, 20 + swing, '#38bdf8', 2, 1);
+        if (tier === 3 && f) {
+          px(2, 18 + swing, '#a5f3fc', 2, 2); px(9, 20 + swing, '#ffffff', 2, 2); // crackling electric arcs!
+        }
+      }
 
-      // Powerful Legs
+      // Front Arm (Lv1 bare fist | Lv3 Stone/Bone Axe | Lv6 Glowing Atomic Axe | Lv10 Massive Supercharged Axe!)
+      px(18, 12 - swing, '#090b12', 6, 5);
+      px(19, 13 - swing, '#6b3a1e', 4, 3);
+      if (tier >= 1) {
+        px(22, 7 - swing, '#090b12', 3, 15);
+        px(23, 8 - swing, '#d6d3d1', 1, 13);
+        const axW = tier === 3 ? 7 : 6;
+        const axH = tier === 3 ? 10 : 8;
+        px(23, 3 - swing, '#090b12', axW, axH);
+        const axCol = tier === 1 ? '#64748b' : (tier === 2 ? '#0ea5e9' : '#38bdf8');
+        const axHi = tier === 1 ? '#cbd5e1' : (tier === 2 ? '#a5f3fc' : '#ffffff');
+        px(24, 4 - swing, axCol, axW - 2, axH - 2);
+        px(25, 5 - swing, axHi, axW - 4, axH - 4);
+        if (tier === 3) { px(28, 3 - swing, '#fde047', 2, 2); px(28, 9 - swing, '#38bdf8', 2, 2); }
+      } else {
+        px(22, 13 - swing, '#3f2310', 4, 4); // bare fist Lv1
+      }
+
+      // Legs
       const l1 = f ? 1 : 0, l2 = f ? 0 : 1;
-      px(6 + l2, 20, '#090b12', 5, 7);
-      px(7 + l2, 21, '#3f2310', 3, 5);
-      px(13 + l1, 20, '#090b12', 5, 7);
-      px(14 + l1, 21, '#6b3a1e', 3, 5);
+      px(8 + l2, 23, '#090b12', 5, 7); px(9 + l2, 24, '#3f2310', 3, 5);
+      px(15 + l1, 23, '#090b12', 5, 7); px(16 + l1, 24, '#6b3a1e', 3, 5);
     });
   }
 
-  // HERO 3: SHIMO (30x26 — Primordial Ice Titan Quadruped with Glowing Frost Crystal Spine!)
-  function buildHeroShimo(frame) {
-    return makeCanvasSprite(30, 26, (px) => {
+  // HERO 3: SHIMO (Tier 0: Simple Frost | Tier 1: Growing Ice Spikes | Tier 2: Neon Crystal Armor | Tier 3: SUPREME ICE AGE ULTIMATE!)
+  function buildHeroShimo(tier, frame) {
+    return makeCanvasSprite(34, 28, (px) => {
       const f = frame === 1;
       const step = f ? 1 : 0;
 
-      // Sweeping Frost Tail with Ice Spike Tip
-      px(0, 14 + step, '#090b12', 9, 5);
-      px(1, 15 + step, '#cbd5e1', 7, 3);
-      px(2, 15 + step, '#e0f2fe', 5, 1);
-      px(0, 13 + step, '#38bdf8', 3, 2);
+      // Frost Tail
+      px(0, 15 + step, '#090b12', 10, 5);
+      px(1, 16 + step, '#cbd5e1', 8, 3);
+      px(2, 16 + step, '#e0f2fe', 6, 1);
+      if (tier >= 1) px(0, 14 + step, tier === 3 ? '#ffffff' : '#38bdf8', 3 + (tier >= 2 ? 2 : 0), 3);
 
-      // Tall Crystalline Ice Dorsal Spikes (glowing bright cyan/white!)
+      // Ice Dorsal Crystal Spikes (grow taller & brighter across tiers!)
+      const extraH = tier * 2;
       const crystals = [
-        [7, 4, 4, 6],
-        [11, 2, 5, 8],
-        [16, 4, 4, 6],
+        [8, 7 - extraH, 4, 5 + extraH],
+        [13, 5 - extraH, 5, 7 + extraH],
+        [19, 7 - extraH, 4, 5 + extraH],
       ];
       for (const [cx, cy, cw, ch] of crystals) {
-        px(cx - 1, cy - 1, '#090b12', cw + 2, ch + 2);
-        px(cx, cy, '#0284c7', cw, ch);
-        px(cx + 1, cy, f ? '#a5f3fc' : '#38bdf8', cw - 2, ch - 1);
-        px(cx + 1, cy, '#ffffff', 1, Math.max(2, ch - 3));
+        const y = Math.max(1, cy);
+        px(cx - 1, y - 1, '#090b12', cw + 2, ch + 2);
+        px(cx, y, tier === 0 ? '#64748b' : (tier === 3 ? '#38bdf8' : '#0284c7'), cw, ch);
+        px(cx + 1, y, tier === 0 ? '#cbd5e1' : (f ? '#ffffff' : '#a5f3fc'), Math.max(1, cw - 2), Math.max(2, ch - 1));
       }
 
-      // Massive Pale-Frost Armored Quadruped Body
-      px(6, 9, '#090b12', 16, 10);
-      px(7, 10, '#94a3b8', 14, 8);
-      px(8, 10, '#cbd5e1', 12, 6);
-      px(9, 11, '#e0f2fe', 10, 4);
-      px(11, 11, '#ffffff', 6, 2);
+      // Massive Frost Quadruped Body
+      px(7, 11, '#090b12', 17, 10);
+      px(8, 12, '#94a3b8', 15, 8);
+      px(9, 12, '#cbd5e1', 13, 6);
+      px(10, 13, '#e0f2fe', 11, 4);
+      if (tier >= 2) { px(12, 14, '#38bdf8', 8, 2); px(14, 14, '#ffffff', 4, 1); } // glowing crystal ribs!
 
-      // Regal Horned Ice Dragon Head
-      px(19, 6, '#090b12', 10, 8);
-      px(20, 7, '#cbd5e1', 8, 6);
-      px(21, 7, '#e0f2fe', 6, 4);
-      px(22, 7, '#ffffff', 4, 2);
-      // Ice Crown Horns
-      px(19, 4, '#38bdf8', 3, 3); px(20, 4, '#ffffff', 1, 2);
-      // Glowing Cyan Eye & Frostbite Jaw
-      px(24, 8, '#0ea5e9', 2, 2); px(25, 8, '#ffffff', 1, 1);
-      if (f) {
-        px(26, 11, '#a5f3fc', 3, 2); // frosty mist at mouth!
-        px(28, 11, '#ffffff', 2, 1);
+      // Horned Ice Dragon Head
+      px(21, 7, '#090b12', 11, 8);
+      px(22, 8, '#cbd5e1', 9, 6);
+      px(23, 8, '#e0f2fe', 7, 4);
+      px(24, 8, '#ffffff', 4, 2);
+      if (tier >= 1) { px(21, 5 - (tier >= 2 ? 2 : 0), '#38bdf8', 3, 3 + (tier >= 2 ? 2 : 0)); px(22, 5 - (tier >= 2 ? 2 : 0), '#ffffff', 1, 2); }
+      px(27, 9, tier === 3 ? '#ffffff' : '#0ea5e9', 2, 2);
+      if (f && tier >= 1) { px(29, 12, '#a5f3fc', 4, 2); px(31, 12, '#ffffff', 2, 1); }
+
+      // Ultimate Lv10: Floating Ice Diamond Crown & Aurora Flakes!
+      if (tier === 3) {
+        px(15, 0, '#ffffff', 3, 3); px(26, 2, '#a5f3fc', 2, 2);
+        if (f) { px(4, 6, '#e0f2fe', 2, 2); px(30, 5, '#38bdf8', 2, 2); }
       }
 
-      // Four Sturdy Ice-Armored Legs
+      // Legs (ice-crystal greaves at Lv6+)
       const s1 = f ? 1 : 0, s2 = f ? 0 : 1;
-      px(7 + s2, 18, '#090b12', 5, 7); px(8 + s2, 19, '#94a3b8', 3, 5); px(8 + s2, 22, '#38bdf8', 3, 2);
-      px(17 + s1, 18, '#090b12', 5, 7); px(18 + s1, 19, '#cbd5e1', 3, 5); px(18 + s1, 22, '#38bdf8', 3, 2);
+      px(8 + s2, 20, '#090b12', 5, 7); px(9 + s2, 21, '#94a3b8', 3, 5);
+      if (tier >= 2) px(9 + s2, 23, '#38bdf8', 3, 3);
+      px(19 + s1, 20, '#090b12', 5, 7); px(20 + s1, 21, '#cbd5e1', 3, 5);
+      if (tier >= 2) px(20 + s1, 23, '#38bdf8', 3, 3);
     });
   }
 
-  // HERO 4: MOTHRA (30x26 — Queen of the Monsters, Radiant Bioluminescent Wings!)
-  function buildHeroMothra(frame) {
-    return makeCanvasSprite(30, 26, (px, poly) => {
+  // HERO 4: MOTHRA (Tier 0: Simple Orange Wings | Tier 1: Cyan Eye-Spots | Tier 2: Radiant Queen | Tier 3: CELESTIAL DIVINE ULTIMATE!)
+  function buildHeroMothra(tier, frame) {
+    return makeCanvasSprite(34, 28, (px, poly) => {
       const f = frame === 1;
       const wy = f ? 3 : -2;
+      const span = tier === 0 ? 10 : (tier === 1 ? 12 : (tier === 2 ? 14 : 16));
+      const wOuter = tier === 3 ? '#f59e0b' : '#ea580c';
+      const wMid = tier === 3 ? '#fde047' : '#f59e0b';
+      const wInner = tier === 3 ? '#ffffff' : '#fde047';
 
-      // Upper Radiant Golden-Orange Wings with Cyan Eye-Spots!
+      // Celestial Halo at Lv10 ULTIMATE!
+      if (tier === 3) {
+        px(12, 1, '#fde047', 10, 1); px(10, 2, '#fde047', 2, 2); px(22, 2, '#fde047', 2, 2);
+        px(13, 2, '#ffffff', 8, 1);
+      }
+
       // Left Wing
-      poly([[13, 12], [2, 3 + wy], [0, 12 + wy], [5, 19 + wy], [13, 16]], '#090b12');
-      poly([[13, 12], [3, 5 + wy], [2, 12 + wy], [6, 17 + wy], [13, 15]], '#ea580c');
-      poly([[12, 12], [5, 7 + wy], [4, 12 + wy], [7, 16 + wy], [12, 14]], '#f59e0b');
-      poly([[11, 12], [6, 8 + wy], [6, 12 + wy], [8, 14 + wy]], '#fde047');
-      // Cyan Bioluminescent Eye-Spot
-      px(5, 9 + wy, '#090b12', 4, 4);
-      px(6, 10 + wy, '#38bdf8', 2, 2);
-      px(6, 10 + wy, f ? '#ffffff' : '#a5f3fc', 1, 1);
+      poly([[15, 13], [16 - span, 4 + wy], [15 - span, 14 + wy], [18 - Math.round(span * 0.7), 21 + wy], [15, 17]], '#090b12');
+      poly([[15, 13], [17 - span, 6 + wy], [17 - span, 13 + wy], [19 - Math.round(span * 0.7), 19 + wy], [15, 16]], wOuter);
+      poly([[14, 13], [19 - span, 8 + wy], [19 - span, 13 + wy], [20 - Math.round(span * 0.7), 17 + wy], [14, 15]], wMid);
+      if (tier >= 2) poly([[14, 13], [21 - span, 10 + wy], [20 - span, 13 + wy], [14, 14]], wInner);
 
       // Right Wing
-      poly([[17, 12], [27, 3 + wy], [29, 12 + wy], [24, 19 + wy], [17, 16]], '#090b12');
-      poly([[17, 12], [26, 5 + wy], [27, 12 + wy], [23, 17 + wy], [17, 15]], '#ea580c');
-      poly([[18, 12], [24, 7 + wy], [25, 12 + wy], [22, 16 + wy], [18, 14]], '#f59e0b');
-      poly([[19, 12], [23, 8 + wy], [23, 12 + wy], [21, 14 + wy]], '#fde047');
-      // Cyan Eye-Spot
-      px(21, 9 + wy, '#090b12', 4, 4);
-      px(22, 10 + wy, '#38bdf8', 2, 2);
-      px(22, 10 + wy, f ? '#ffffff' : '#a5f3fc', 1, 1);
+      poly([[19, 13], [18 + span, 4 + wy], [19 + span, 14 + wy], [16 + Math.round(span * 0.7), 21 + wy], [19, 17]], '#090b12');
+      poly([[19, 13], [17 + span, 6 + wy], [17 + span, 13 + wy], [15 + Math.round(span * 0.7), 19 + wy], [19, 16]], wOuter);
+      poly([[20, 13], [15 + span, 8 + wy], [15 + span, 13 + wy], [14 + Math.round(span * 0.7), 17 + wy], [20, 15]], wMid);
+      if (tier >= 2) poly([[20, 13], [13 + span, 10 + wy], [14 + span, 13 + wy], [20, 14]], wInner);
 
-      // Lower Tail Wings
-      px(8, 17 + Math.round(wy * 0.5), '#090b12', 5, 5); px(9, 18 + Math.round(wy * 0.5), '#fde047', 3, 3);
-      px(17, 17 + Math.round(wy * 0.5), '#090b12', 5, 5); px(18, 18 + Math.round(wy * 0.5), '#fde047', 3, 3);
+      // Bioluminescent Cyan Eye-Spots (Lv3+)
+      if (tier >= 1) {
+        const exL = 19 - span, exR = 12 + span;
+        px(exL, 10 + wy, '#090b12', 4, 4); px(exL + 1, 11 + wy, '#38bdf8', 2, 2); px(exL + 1, 11 + wy, '#ffffff', 1, 1);
+        px(exR, 10 + wy, '#090b12', 4, 4); px(exR + 1, 11 + wy, '#38bdf8', 2, 2); px(exR + 1, 11 + wy, '#ffffff', 1, 1);
+      }
 
-      // Glowing Thorax, Abdomen & Feathered Antennae
-      px(12, 7, '#090b12', 6, 15);
-      px(13, 8, '#0ea5e9', 4, 13);
-      px(14, 9, f ? '#ffffff' : '#a5f3fc', 2, 10);
-      // Bright Cyan Eyes & Golden Antennae
-      px(13, 8, '#38bdf8', 1, 2); px(16, 8, '#38bdf8', 1, 2);
-      px(11, 4, '#fde047', 2, 3); px(17, 4, '#fde047', 2, 3);
+      // Tail Wings (Lv3+)
+      if (tier >= 1) {
+        px(9, 19 + Math.round(wy * 0.5), '#090b12', 5, 5); px(10, 20 + Math.round(wy * 0.5), tier === 3 ? '#a5f3fc' : '#fde047', 3, 3);
+        px(20, 19 + Math.round(wy * 0.5), '#090b12', 5, 5); px(21, 20 + Math.round(wy * 0.5), tier === 3 ? '#a5f3fc' : '#fde047', 3, 3);
+      }
+
+      // Radiant Thorax & Antennae
+      px(14, 8, '#090b12', 6, 15);
+      px(15, 9, tier === 3 ? '#38bdf8' : '#0ea5e9', 4, 13);
+      px(16, 10, (f || tier === 3) ? '#ffffff' : '#a5f3fc', 2, 10);
+      px(13, 5, '#fde047', 2, 3); px(19, 5, '#fde047', 2, 3);
     });
   }
 
-  // ==================== REGULAR ENEMIES (16x16) ====================
+  // ==================== REGULAR ENEMIES & COLOSSAL BOSSES ====================
   const SKULL_F1 = ['................','................','................','.........KKKK...','........KHHHHK..','.......KHKKHHHK.','..KKK..KHHHHHHK.','.KdkdKKKhhKKhK..','KdkdddddKKK.....','.KKdddddddKK....','...KKddKddKdK...','....KddK..KdK...','...KddK...KK....','...KKK..........','................','................'];
   const SKULL_F2 = ['................','................','................','..........KKKK..','.........KHHHHK.','........KHKKHHHK','.KKK....KHHHHHHK','KdkdKKKKhhKKhK..','.KKdddddKKK.....','...KddddddKK....','....KddKKddK....','.....KddK.KdK...','......KK..KK....','................','................','................'];
   const WARBAT_F1 = ['................','..KK........KK..','.KORK......KORK.','KOORK..KK..KROOK','KOORRKkRRkKRROOK','.KORKkdYYdkKROK.','..KKKddRRddKKK..','....KddddddK....','...KddKKKKddK...','..KddK....KddK..','.KddK......KK...','.KKK............','................','................','................','................'];
@@ -423,13 +369,10 @@
   const AGGREGATE_F1 = ['................','................','....KK....KK....','...KqqK..KqqK...','..KqrrKKKKrrqK..','.KqrRYqppqYRrqK.','.KqrrqPppPqrrqK.','KKqrrqqPPqqrrqKK','KqqKqqrrrrqqKqqK','KqK.KqqqqqqK.KqK','.K..KqK..KqK..K.','...KqK....KqK...','...KK......KK...','................','................','................'];
   const AGGREGATE_F2 = ['................','................','...KK......KK...','..KqqK....KqqK..','..KqrrKKKKrrqK..','.KqrRYqPPqYRrqK.','KKqrrqPMMPqrrqKK','KqqrrqqPPqqrrqqK','.KKKqqrrrrqqKKK.','...KqqqqqqqqK...','..KqK.KqK..KqK..','..KK..KK....KK..','................','................','................','................'];
 
-  // ==================== MASSIVE ULTRA-DETAILED BOSSES ====================
   function buildGigan(frame) {
     return makeCanvasSprite(32, 32, (px) => {
       const f = frame === 1, step = f ? 1 : 0;
-      for (const [fx, fy, fw, fh] of [[7,4,5,5],[4,9,6,5],[3,15,6,4]]) {
-        px(fx-1, fy-1, '#090b12', fw+2, fh+2); px(fx, fy, '#b45309', fw, fh); px(fx+1, fy, '#f59e0b', fw-2, fh-1); px(fx+1, fy, '#fde047', fw-3, 2);
-      }
+      for (const [fx, fy, fw, fh] of [[7,4,5,5],[4,9,6,5],[3,15,6,4]]) { px(fx-1, fy-1, '#090b12', fw+2, fh+2); px(fx, fy, '#b45309', fw, fh); px(fx+1, fy, '#f59e0b', fw-2, fh-1); px(fx+1, fy, '#fde047', fw-3, 2); }
       px(1, 20+step, '#090b12', 10, 5); px(2, 21+step, '#115e59', 8, 3); px(3, 21+step, '#14b8a6', 5, 1); px(0, 19+step, '#cbd5e1', 3, 2);
       px(17, 7-step, '#090b12', 6, 5); px(18, 8-step, '#0f766e', 4, 3);
       px(22, 4-step, '#090b12', 8, 6); px(23, 5-step, '#64748b', 6, 4); px(24, 5-step, '#cbd5e1', 5, 2); px(27, 4-step, '#ffffff', 3, 2);
@@ -448,14 +391,11 @@
       px(15+l1, 23, '#090b12', 5, 7); px(16+l1, 24, '#0f766e', 3, 5); px(16+l1, 24, '#14b8a6', 2, 3); px(15+l1, 28, '#f59e0b', 6, 2); px(17+l1, 29, '#fde047', 3, 1);
     });
   }
-
   function buildMechagodzilla(frame) {
     return makeCanvasSprite(36, 36, (px) => {
       const f = frame === 1, bob = f ? 1 : 0;
       px(1, 23+bob, '#090b12', 11, 6); px(2, 24+bob, '#374151', 9, 4); px(3, 24+bob, '#94a3b8', 7, 2); px(5, 24+bob, '#090b12', 1, 4); px(8, 24+bob, '#090b12', 1, 4); px(0, 22+bob, '#ef4444', 3, 2);
-      for (const [sx, sy, sw, sh] of [[10,4,4,4],[8,9,5,4],[6,14,5,4],[5,19,5,4]]) {
-        px(sx-1, sy-1+bob, '#090b12', sw+2, sh+2); px(sx, sy+bob, '#475569', sw, sh); px(sx, sy+1+bob, f ? '#fde047' : '#ef4444', sw-1, sh-2); if (f) px(sx+1, sy+1+bob, '#ffffff', 1, 1);
-      }
+      for (const [sx, sy, sw, sh] of [[10,4,4,4],[8,9,5,4],[6,14,5,4],[5,19,5,4]]) { px(sx-1, sy-1+bob, '#090b12', sw+2, sh+2); px(sx, sy+bob, '#475569', sw, sh); px(sx, sy+1+bob, f ? '#fde047' : '#ef4444', sw-1, sh-2); if (f) px(sx+1, sy+1+bob, '#ffffff', 1, 1); }
       px(11, 8+bob, '#090b12', 14, 18); px(12, 9+bob, '#374151', 12, 16); px(13, 10+bob, '#64748b', 10, 14); px(14, 10+bob, '#94a3b8', 8, 11); px(15, 11+bob, '#cbd5e1', 5, 4);
       px(18, 13+bob, '#090b12', 6, 6); px(19, 14+bob, '#991b1b', 4, 4); px(19, 14+bob, '#ef4444', 4, 3); px(20, 15+bob, f ? '#ffffff' : '#fde047', 2, 2);
       px(13, 17+bob, '#090b12', 4, 1); px(13, 19+bob, '#090b12', 4, 1); px(13, 21+bob, '#090b12', 4, 1);
@@ -469,27 +409,16 @@
       px(18+s1, 25, '#090b12', 7, 9); px(19+s1, 26, '#475569', 5, 7); px(20+s1, 26, '#94a3b8', 3, 5); px(21+s1, 28, '#ef4444', 1, 2); px(18+s1, 32, '#cbd5e1', 8, 2); px(24+s1, 33, '#ffffff', 2, 1);
     });
   }
-
   function buildGhidorah(frame) {
     return makeCanvasSprite(48, 44, (px, poly) => {
       const f = frame === 1, wingY = f ? 5 : -3;
-      poly([[20,18],[2,5+wingY],[0,16+wingY],[5,25+wingY],[18,24]], '#090b12');
-      poly([[19,19],[4,7+wingY],[2,16+wingY],[7,23+wingY],[18,23]], '#b45309');
-      poly([[18,19],[6,9+wingY],[5,16+wingY],[10,21+wingY],[17,22]], '#f59e0b');
-      poly([[19,18],[3,6+wingY],[5,8+wingY],[19,20]], '#fde047');
-      px(8, 14+wingY, '#78350f', 9, 1); px(6, 18+wingY, '#78350f', 11, 1);
-      poly([[28,18],[45,5+wingY],[47,16+wingY],[42,25+wingY],[29,24]], '#090b12');
-      poly([[29,19],[43,7+wingY],[45,16+wingY],[40,23+wingY],[29,23]], '#b45309');
-      poly([[29,19],[41,9+wingY],[42,16+wingY],[37,21+wingY],[30,22]], '#f59e0b');
-      poly([[29,18],[44,6+wingY],[42,8+wingY],[29,20]], '#fde047');
-      px(30, 14+wingY, '#78350f', 9, 1); px(30, 18+wingY, '#78350f', 11, 1);
+      poly([[20,18],[2,5+wingY],[0,16+wingY],[5,25+wingY],[18,24]], '#090b12'); poly([[19,19],[4,7+wingY],[2,16+wingY],[7,23+wingY],[18,23]], '#b45309'); poly([[18,19],[6,9+wingY],[5,16+wingY],[10,21+wingY],[17,22]], '#f59e0b'); poly([[19,18],[3,6+wingY],[5,8+wingY],[19,20]], '#fde047'); px(8,14+wingY,'#78350f',9,1); px(6,18+wingY,'#78350f',11,1);
+      poly([[28,18],[45,5+wingY],[47,16+wingY],[42,25+wingY],[29,24]], '#090b12'); poly([[29,19],[43,7+wingY],[45,16+wingY],[40,23+wingY],[29,23]], '#b45309'); poly([[29,19],[41,9+wingY],[42,16+wingY],[37,21+wingY],[30,22]], '#f59e0b'); poly([[29,18],[44,6+wingY],[42,8+wingY],[29,20]], '#fde047'); px(30,14+wingY,'#78350f',9,1); px(30,18+wingY,'#78350f',11,1);
       const tw = f ? 2 : -1;
-      px(14+tw, 31, '#090b12', 4, 11); px(15+tw, 32, '#b45309', 2, 9); px(13+tw, 39, '#fde047', 4, 3);
-      px(30-tw, 31, '#090b12', 4, 11); px(31-tw, 32, '#b45309', 2, 9); px(31-tw, 39, '#fde047', 4, 3);
-      px(17, 16, '#090b12', 14, 18); px(18, 17, '#78350f', 12, 16); px(19, 17, '#b45309', 10, 15); px(20, 18, '#f59e0b', 8, 13);
-      for (let cy = 19; cy <= 29; cy += 3) { px(21, cy, '#fde047', 6, 2); px(22, cy, '#ffffff', 4, 1); }
-      px(17, 32, '#090b12', 5, 8); px(18, 33, '#b45309', 3, 6); px(17, 38, '#fde047', 5, 2);
-      px(26, 32, '#090b12', 5, 8); px(27, 33, '#b45309', 3, 6); px(26, 38, '#fde047', 5, 2);
+      px(14+tw,31,'#090b12',4,11); px(15+tw,32,'#b45309',2,9); px(13+tw,39,'#fde047',4,3); px(30-tw,31,'#090b12',4,11); px(31-tw,32,'#b45309',2,9); px(31-tw,39,'#fde047',4,3);
+      px(17,16,'#090b12',14,18); px(18,17,'#78350f',12,16); px(19,17,'#b45309',10,15); px(20,18,'#f59e0b',8,13);
+      for (let cy = 19; cy <= 29; cy += 3) { px(21,cy,'#fde047',6,2); px(22,cy,'#ffffff',4,1); }
+      px(17,32,'#090b12',5,8); px(18,33,'#b45309',3,6); px(17,38,'#fde047',5,2); px(26,32,'#090b12',5,8); px(27,33,'#b45309',3,6); px(26,38,'#fde047',5,2);
       function drawHead(hx, hy, nx, ny, crown) {
         for (let i = 0; i <= 6; i++) { const t = i/6, x = Math.round(nx+(hx-nx)*t), y = Math.round(ny+(hy-ny)*t); px(x-2,y-1,'#090b12',5,4); px(x-1,y,'#b45309',3,2); px(x,y,'#f59e0b',2,1); }
         px(hx-4,hy-3,'#090b12',9,7); px(hx-3,hy-2,'#b45309',7,5); px(hx-2,hy-2,'#f59e0b',6,3); px(hx-1,hy-2,'#fde047',4,1);
@@ -497,31 +426,19 @@
         if (crown) { px(hx,hy-6,'#fde047',2,3); px(hx,hy-6,'#ffffff',1,1); }
         px(hx-1,hy,'#ef4444',2,1); px(hx+2,hy,'#ef4444',2,1); if (f) px(hx,hy+2,'#fde047',3,1);
       }
-      drawHead(13+(f?-1:1), 8+(f?1:0), 20, 17, false);
-      drawHead(24, 4+(f?1:0), 24, 16, true);
-      drawHead(35+(f?1:-1), 8+(f?0:1), 28, 17, false);
+      drawHead(13+(f?-1:1),8+(f?1:0),20,17,false); drawHead(24,4+(f?1:0),24,16,true); drawHead(35+(f?1:-1),8+(f?0:1),28,17,false);
       if (f) { px(7,11,'#fde047',2,1); px(9,12,'#ffffff',1,2); px(39,11,'#fde047',2,1); px(38,12,'#ffffff',1,2); px(24,1,'#a855f7',1,2); }
     });
   }
-
   function buildDestoroyah(frame) {
     return makeCanvasSprite(48, 44, (px, poly) => {
       const f = frame === 1, wingY = f ? 4 : -2;
-      poly([[19,16],[1,4+wingY],[0,17+wingY],[4,28+wingY],[18,25]], '#090b12');
-      poly([[18,17],[3,6+wingY],[2,17+wingY],[6,26+wingY],[17,24]], '#6b0f1a');
-      poly([[17,18],[6,10+wingY],[5,18+wingY],[9,24+wingY],[16,23]], '#991b1b');
-      poly([[18,16],[2,5+wingY],[4,7+wingY],[18,18]], '#ef4444');
-      px(6,13+wingY,'#db2777',10,1); px(5,19+wingY,f?'#f472b6':'#db2777',11,1); px(1,3+wingY,'#fde047',2,2);
-      poly([[29,16],[46,4+wingY],[47,17+wingY],[43,28+wingY],[30,25]], '#090b12');
-      poly([[30,17],[44,6+wingY],[45,17+wingY],[41,26+wingY],[30,24]], '#6b0f1a');
-      poly([[30,18],[41,10+wingY],[42,18+wingY],[38,24+wingY],[31,23]], '#991b1b');
-      poly([[30,16],[45,5+wingY],[43,7+wingY],[30,18]], '#ef4444');
-      px(31,13+wingY,'#db2777',10,1); px(31,19+wingY,f?'#f472b6':'#db2777',11,1); px(44,3+wingY,'#fde047',2,2);
+      poly([[19,16],[1,4+wingY],[0,17+wingY],[4,28+wingY],[18,25]], '#090b12'); poly([[18,17],[3,6+wingY],[2,17+wingY],[6,26+wingY],[17,24]], '#6b0f1a'); poly([[17,18],[6,10+wingY],[5,18+wingY],[9,24+wingY],[16,23]], '#991b1b'); poly([[18,16],[2,5+wingY],[4,7+wingY],[18,18]], '#ef4444'); px(6,13+wingY,'#db2777',10,1); px(5,19+wingY,f?'#f472b6':'#db2777',11,1); px(1,3+wingY,'#fde047',2,2);
+      poly([[29,16],[46,4+wingY],[47,17+wingY],[43,28+wingY],[30,25]], '#090b12'); poly([[30,17],[44,6+wingY],[45,17+wingY],[41,26+wingY],[30,24]], '#6b0f1a'); poly([[30,18],[41,10+wingY],[42,18+wingY],[38,24+wingY],[31,23]], '#991b1b'); poly([[30,16],[45,5+wingY],[43,7+wingY],[30,18]], '#ef4444'); px(31,13+wingY,'#db2777',10,1); px(31,19+wingY,f?'#f472b6':'#db2777',11,1); px(44,3+wingY,'#fde047',2,2);
       px(21,32,'#090b12',6,11); px(22,33,'#6b0f1a',4,9); px(23,33,'#991b1b',2,8); px(20,40,'#db2777',8,3); px(22,41,'#fbcfe8',4,1);
       px(15,13,'#090b12',18,20); px(16,14,'#3b0712',16,18); px(17,14,'#6b0f1a',14,17); px(18,15,'#991b1b',12,14); px(19,16,'#ef4444',10,4);
       px(20,18,'#090b12',8,8); px(21,19,'#831843',6,6); px(21,19,'#db2777',6,5); px(22,20,'#f472b6',4,3); px(23,21,f?'#ffffff':'#fde047',2,2);
-      px(13,11,'#090b12',5,6); px(14,12,'#ef4444',3,4); px(13,10,'#fde047',2,2);
-      px(30,11,'#090b12',5,6); px(31,12,'#ef4444',3,4); px(33,10,'#fde047',2,2);
+      px(13,11,'#090b12',5,6); px(14,12,'#ef4444',3,4); px(13,10,'#fde047',2,2); px(30,11,'#090b12',5,6); px(31,12,'#ef4444',3,4); px(33,10,'#fde047',2,2);
       px(18,5,'#090b12',12,10); px(19,6,'#6b0f1a',10,8); px(20,6,'#991b1b',8,6); px(21,7,'#ef4444',6,3);
       px(15,5,'#090b12',4,5); px(16,6,'#ef4444',2,3); px(29,5,'#090b12',4,5); px(30,6,'#ef4444',2,3);
       px(20,9,'#090b12',3,2); px(21,9,'#fde047',2,1); px(25,9,'#090b12',3,2); px(25,9,'#fde047',2,1);
@@ -542,7 +459,8 @@
   MKD.initSprites = function () {
     const S = MKD.SPRITES;
 
-    // 6 Human Towers (base + branch A + branch B)
+    S.ruin = [makeSprite(TOWER_RUIN_1), makeSprite(TOWER_RUIN_2)];
+
     S.maser = [makeSprite(MASER_BASE), makeSprite(MASER_BASE, { b: '#38bdf8', B: '#a5f3fc', C: '#ffffff' })];
     S.maser_a = [makeSprite(MASER_3A), makeSprite(MASER_3A, { B: '#ffffff', C: '#fde047' })];
     S.maser_b = [makeSprite(MASER_3B), makeSprite(MASER_3B, { B: '#ffffff', Y: '#ffffff' })];
@@ -567,37 +485,30 @@
     S.radar_a = [makeSprite(RADAR_3A), makeSprite(RADAR_3A, { Y: '#ffffff', W: '#fde047' })];
     S.radar_b = [makeSprite(RADAR_3B), makeSprite(RADAR_3B, { C: '#ffffff', P: '#fbcfe8' })];
 
-    function makePair(builder) {
-      const r1 = builder(0), r2 = builder(1);
-      return { right: [r1, r2], left: [flipH(r1), flipH(r2)] };
+    function makeHeroTiers(builder) {
+      const tiers = [];
+      for (let t = 0; t < 4; t++) {
+        const r1 = builder(t, 0), r2 = builder(t, 1);
+        tiers.push({ right: [r1, r2], left: [flipH(r1), flipH(r2)] });
+      }
+      return tiers;
     }
-    function makeEnemyPair(f1, f2, pal) {
-      const r1 = makeSprite(f1, pal), r2 = makeSprite(f2, pal);
-      return { right: [r1, r2], left: [flipH(r1), flipH(r2)] };
-    }
+    function makePair(builder) { const r1 = builder(0), r2 = builder(1); return { right: [r1, r2], left: [flipH(r1), flipH(r2)] }; }
+    function makeEnemyPair(f1, f2, pal) { const r1 = makeSprite(f1, pal), r2 = makeSprite(f2, pal); return { right: [r1, r2], left: [flipH(r1), flipH(r2)] }; }
 
-    // 4 Larger Detailed Allied Titan Heroes!
-    S.hero_godzilla = makePair(buildHeroGodzilla);
-    S.hero_kong = makePair(buildHeroKong);
-    S.hero_shimo = makePair(buildHeroShimo);
-    S.hero_mothra = makePair(buildHeroMothra);
+    // 4 Allied Titan Heroes x 4 Visual Evolution Tiers (0=Lv1, 1=Lv3, 2=Lv6, 3=Lv10 ULTIMATE)!
+    S.hero_godzilla = makeHeroTiers(buildHeroGodzilla);
+    S.hero_kong = makeHeroTiers(buildHeroKong);
+    S.hero_shimo = makeHeroTiers(buildHeroShimo);
+    S.hero_mothra = makeHeroTiers(buildHeroMothra);
 
-    // 7 Regular Kaiju Enemies + 4 Colossal Bosses
-    S.skullcrawler = makeEnemyPair(SKULL_F1, SKULL_F2);
-    S.warbat = makeEnemyPair(WARBAT_F1, WARBAT_F2);
-    S.muto_male = makeEnemyPair(MUTO_M_F1, MUTO_M_F2);
-    S.muto_female = makeEnemyPair(MUTO_F_F1, MUTO_F_F2);
-    S.rodan = makeEnemyPair(RODAN_F1, RODAN_F2);
-    S.skar_king = makeEnemyPair(SKAR_F1, SKAR_F2);
+    S.skullcrawler = makeEnemyPair(SKULL_F1, SKULL_F2); S.warbat = makeEnemyPair(WARBAT_F1, WARBAT_F2);
+    S.muto_male = makeEnemyPair(MUTO_M_F1, MUTO_M_F2); S.muto_female = makeEnemyPair(MUTO_F_F1, MUTO_F_F2);
+    S.rodan = makeEnemyPair(RODAN_F1, RODAN_F2); S.skar_king = makeEnemyPair(SKAR_F1, SKAR_F2);
     S.destoroyah_agg = makeEnemyPair(AGGREGATE_F1, AGGREGATE_F2);
-
-    S.gigan = makePair(buildGigan);
-    S.mechagodzilla = makePair(buildMechagodzilla);
-    S.ghidorah = makePair(buildGhidorah);
-    S.destoroyah = makePair(buildDestoroyah);
-
-    S.argo = makeSprite(ARGO_SPRITE);
-    S.base = makeSprite(MONARCH_BASE);
+    S.gigan = makePair(buildGigan); S.mechagodzilla = makePair(buildMechagodzilla);
+    S.ghidorah = makePair(buildGhidorah); S.destoroyah = makePair(buildDestoroyah);
+    S.argo = makeSprite(ARGO_SPRITE); S.base = makeSprite(MONARCH_BASE);
   };
 
   // ==================== RETRO WEB AUDIO SYNTH ENGINE ====================
@@ -630,7 +541,6 @@
         const g = ctx.createGain(); g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
         src.connect(flt); flt.connect(g); g.connect(ctx.destination); src.start(now);
       };
-
       switch (type) {
         case 'maser': osc('square', 880, 260, 0.08, 0.06); break;
         case 'cryo': osc('triangle', 1200, 520, 0.14, 0.07); break;
@@ -644,6 +554,11 @@
         case 'atomic': osc('sawtooth', 120, 440, 0.35, 0.12); osc('square', 75, 52, 0.42, 0.1); noise(0.35, 0.11, 1400); break;
         case 'gigan': osc('sawtooth', 980, 340, 0.24, 0.1); osc('square', 1420, 620, 0.18, 0.07); break;
         case 'destoroyah': osc('sawtooth', 68, 38, 0.75, 0.17); osc('square', 110, 44, 0.65, 0.12); noise(0.6, 0.15, 260); break;
+        case 'tower_destroy': noise(0.45, 0.16, 480); osc('sawtooth', 140, 36, 0.42, 0.14); break;
+        case 'rebuild': osc('square', 380, 760, 0.12, 0.09); osc('triangle', 570, 1140, 0.16, 0.07); break;
+        case 'levelup':
+          [440, 554, 659, 880].forEach((f, i) => setTimeout(() => { if (!muted && audioCtx) { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.08, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.15); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.15); } }, i * 65));
+          break;
         case 'place': osc('square', 320, 640, 0.1, 0.08); break;
         case 'upgrade':
           osc('square', 440, 880, 0.12, 0.08);
