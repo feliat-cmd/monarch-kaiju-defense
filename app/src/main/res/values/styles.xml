@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="MonarchFullscreenTheme" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">@color/monarch_bg</item>
+        <item name="android:statusBarColor">@color/monarch_bg</item>
+        <item name="android:navigationBarColor">@color/monarch_bg</item>
+    </style>
+    <color name="monarch_bg">#07090f</color>
+</resources>
