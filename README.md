@@ -1,6 +1,6 @@
-# MONARCH: Kaiju Defense v5.0.0 (Android — Pixel Art Tower Defense)
+# MONARCH: Kaiju Defense v6.0.0 (Android — Pixel Art Tower Defense)
 
-Jogo Tower Defense em **pixel art** com temática **Godzilla e Monsterverso**, **6 fases (2 por dificuldade, 3 com rotas duplas)**, **Modo Nightmare em todos os setores (HP +65%, 5 mutações únicas de inimigos e 6 cataclismos ambientais)**, torres humanas destrutíveis e **4 Titãs Heróis com evolução Nv.1 → Nv.10** — desenvolvido para **Android** (`minSdk 21` / Android 5.0+ até Android 15 / `targetSdk 35`).
+Jogo Tower Defense em **pixel art 16-bit** com temática **Godzilla e Monsterverso**, **HUD Tática Monarch redesenhada**, **6 fases (2 por dificuldade, 3 com rotas duplas)**, **Modo Nightmare em todos os setores (HP +65%, 5 mutações únicas e 6 cataclismos ambientais)**, torres humanas destrutíveis com torretas direcionais e **4 Titãs Heróis com evolução Nv.1 → Nv.10** — desenvolvido para **Android** (`minSdk 21` / Android 5.0+ até Android 15 / `targetSdk 35`).
 
 ## Como Instalar o APK no Android / Tablet
 
@@ -21,7 +21,13 @@ adb install -r dist/monarch-kaiju-defense.apk
 3. Se o **Google Play Protect** exibir aviso de app fora da Play Store, toque em **"Mais detalhes" → "Instalar assim mesmo"**.
 4. Em tablets **Samsung (One UI 6+)**, se o botão de instalar aparecer bloqueado, desative temporariamente o **Bloqueador Automático** em *Configurações → Segurança e privacidade → Bloqueador automático*.
 
-## Conteúdo da Versão 5.0 (Nightmare & Dual-Lane Edition)
+## Novidades da Versão 6.0 (Tactical UI & 16-Bit Pixel Art Overhaul)
+- **HUD Tática Monarch & Responsividade Android**: barra superior limpa em **1 única linha** até em celular paisagem (`844×390`, liberando +47% de área para o mapa!), painel do Titã Herói ancorado no rodapé esquerdo com barra de HP segmentada e recarga visual na habilidade, **Inspetor de Torre integrado ao rodapé** (0% de sobreposição sobre a Rota B), ícones pixel art SVG próprios, suporte a `safe-area-inset` e botão rápido **Reparar Todas**.
+- **Menu Principal em 2 Colunas & Prévia Tática de Ondas**: vitrine animada do Herói com seletor clicável das 4 evoluções (`Nv.1 → Nv.10★`), troca Padrão/Nightmare sem salto de layout, **prévia de inimigos da próxima onda** no HUD e setas animadas nos portais **A / B**.
+- **Upgrade Profundo de Pixel Art**: torres humanas `20×20` com **4 estágios visuais dedicados** (`Nv.1`, `Nv.2`, `3A`, `3B`) + **canhões direcionais com recuo e *muzzle flash***, silhuetas orgânicas e **3 frames** (andar + ataque/rugido) nos 4 Titãs Heróis, inimigos com *rim-light* e silhueta branca de impacto (*hit-flash*), círculos de alcance **Bresenham pixel art**, grade de construção sob demanda e cenários conectados (cabos suspensos na Ponte Golden Gate, espuma costeira, passarelas neon em Hong Kong e *ley-lines* na Terra Oca).
+- **Camadas Nightmare & VFX em Combate**: iluminação/vinheta Nightmare renderizadas **abaixo** dos lasers, projéteis e barras de HP (leitura 100% nítida!), raios elétricos pixelados no Maser, projéteis parabólicos com sombra na Artilharia ORCA, mísseis SAM com rastro de fumaça e feixe perfurante com anéis de choque na Railgun.
+
+## Conteúdo da Base v5.0 (Nightmare & Dual-Lane)
 
 ### 6 Setores Monarch (2 por Dificuldade — 3 com Rotas Duplas!)
 - **Normal**:

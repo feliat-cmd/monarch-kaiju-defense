@@ -27,7 +27,7 @@
     return 0;
   };
 
-  MKD.HERO_TIER_SCALES = [1.02, 1.14, 1.26, 1.38];
+  MKD.HERO_TIER_SCALES = [1.0, 1.125, 1.25, 1.375];
 
   // ==================== 6 DESTRUCTIBLE HUMAN MONARCH TOWERS ====================
   MKD.TOWERS = {
@@ -562,6 +562,13 @@
             ctx.fillStyle = isNightmare ? '#475569' : '#bae6fd'; ctx.fillRect(x + 4, y + 7, 9, 5);
             ctx.fillStyle = isNightmare ? '#94a3b8' : '#ffffff'; ctx.fillRect(x + 5, y + 8, 6, 2);
           }
+          // Shoreline foam where water touches land/road!
+          const foamCol = (mapDef.id === 'skull' && isNightmare) ? 'rgba(253,224,71,0.45)' : 'rgba(186,230,253,0.34)';
+          ctx.fillStyle = foamCol;
+          if (r > 0 && grid[r - 1][c] !== 2) ctx.fillRect(x, y, T, 2);
+          if (r < MKD.ROWS - 1 && grid[r + 1][c] !== 2) ctx.fillRect(x, y + T - 2, T, 2);
+          if (c > 0 && grid[r][c - 1] !== 2) ctx.fillRect(x, y, 2, T);
+          if (c < MKD.COLS - 1 && grid[r][c + 1] !== 2) ctx.fillRect(x + T - 2, y, 2, T);
         } else {
           ctx.fillStyle = (r + c) % 2 === 0 ? th.ground1 : th.ground2; ctx.fillRect(x, y, T, T);
           if (mapDef.id === 'tokyo' || mapDef.id === 'sf_bridge' || mapDef.id === 'hongkong') {
@@ -588,11 +595,48 @@
             ctx.fillRect(x + 2 + Math.floor(rand() * 14), y + 3 + Math.floor(rand() * 14), 5, 2);
             ctx.fillRect(x + 4 + Math.floor(rand() * 12), y + 12 + Math.floor(rand() * 8), 3, 1);
           }
-          if (cell === 0) {
-            ctx.fillStyle = isNightmare ? 'rgba(248,113,113,0.12)' : 'rgba(255,255,255,0.09)';
-            ctx.fillRect(x + 2, y + 2, 3, 1); ctx.fillRect(x + 2, y + 2, 1, 3);
-            ctx.fillRect(x + T - 5, y + T - 3, 3, 1); ctx.fillRect(x + T - 3, y + T - 5, 1, 3);
+        }
+      }
+    }
+
+    // Multi-tile connected landmarks for cohesive environmental storytelling!
+    if (mapDef.id === 'sf_bridge') {
+      // Continuous Golden Gate catenary suspension cables connecting towers at c=4, 9, 14 (row 1)!
+      const spans = [[0, 4], [4, 9], [9, 14], [14, 17]];
+      for (const [cA, cB] of spans) {
+        const xA = cA * T + 12, xB = cB * T + 12;
+        const len = Math.max(1, xB - xA);
+        for (let px = xA; px <= xB; px += 2) {
+          const u = (px - xA) / len;
+          const sag = Math.round(Math.sin(u * Math.PI) * 14);
+          const cy = 1 * T + 5 + sag;
+          ctx.fillStyle = '#070a12'; ctx.fillRect(px, cy - 1, 2, 3);
+          ctx.fillStyle = isNightmare ? '#f87171' : '#ef4444'; ctx.fillRect(px, cy, 2, 1);
+          if (px % 8 === 0) {
+            // Vertical steel suspender cables down to the bridge road deck!
+            ctx.fillStyle = isNightmare ? 'rgba(248,113,113,0.42)' : 'rgba(251,146,60,0.45)';
+            ctx.fillRect(px, cy + 1, 1, Math.max(2, 2 * T - cy));
           }
+        }
+      }
+    } else if (mapDef.id === 'hongkong') {
+      // Glowing neon skybridge conduits spanning between upper/lower cyberpunk towers!
+      const c1 = isNightmare ? 'rgba(244,63,94,0.48)' : 'rgba(34,211,238,0.48)';
+      const c2 = isNightmare ? 'rgba(251,191,36,0.42)' : 'rgba(244,114,182,0.45)';
+      ctx.fillStyle = '#070a12'; ctx.fillRect(8 * T, 0 * T + 9, 6 * T, 4); ctx.fillRect(8 * T, 10 * T + 10, 6 * T, 4);
+      ctx.fillStyle = c1; ctx.fillRect(8 * T, 0 * T + 10, 6 * T, 1);
+      ctx.fillStyle = c2; ctx.fillRect(8 * T, 10 * T + 11, 6 * T, 1);
+    } else if (mapDef.id === 'hollow') {
+      // Subtle bioluminescent energy ley-lines connecting crystal spires & monoliths
+      const links = [[6, 1, 10, 6], [2, 3, 6, 5], [10, 6, 15, 4], [11, 9, 15, 6]];
+      for (const [c1, r1, c2, r2] of links) {
+        const x1 = c1 * T + 12, y1 = r1 * T + 12, x2 = c2 * T + 12, y2 = r2 * T + 12;
+        const steps = 22;
+        for (let i = 2; i < steps - 1; i++) {
+          const lx = Math.round(x1 + (x2 - x1) * (i / steps));
+          const ly = Math.round(y1 + (y2 - y1) * (i / steps));
+          ctx.fillStyle = isNightmare ? 'rgba(251,191,36,0.24)' : 'rgba(56,189,248,0.24)';
+          ctx.fillRect(lx, ly, 2, 1);
         }
       }
     }

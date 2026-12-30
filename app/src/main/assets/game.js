@@ -117,6 +117,8 @@
     selectedBuild: 'maser',
     selectedTower: null,
     hoverTile: null,
+    menuPreviewTier: 0,
+    lastWavePreviewKey: '',
 
     bannerText: '',
     bannerSub: '',
@@ -265,7 +267,7 @@
 
     const totalKills = Object.values(state.progress.kills || {}).reduce((a, b) => a + b, 0);
     const seenTypes = Object.keys(state.progress.kills || {}).filter((k) => state.progress.kills[k] > 0).length;
-    $('dossier-summary').textContent = `ARQUIVO MONARCH v5.0 • 6 SETORES (PADRÃO + NIGHTMARE) • 4 TITÃS • 6 TORRES • 11 KAIJUS • ABATES: ${totalKills} (${seenTypes}/${MKD.ENEMY_ORDER.length})`;
+    $('dossier-summary').textContent = `ARQUIVO MONARCH v6.0 • 6 SETORES (PADRÃO + NIGHTMARE) • 4 TITÃS • 6 TORRES • 11 KAIJUS • ABATES: ${totalKills} (${seenTypes}/${MKD.ENEMY_ORDER.length})`;
 
     if (state.dossierTab === 'nightmare') {
       for (const tr of MKD.NIGHTMARE_TRAITS) {
@@ -313,7 +315,6 @@
         const body = document.createElement('div');
         body.className = 'dossier-body';
 
-        // 4-Stage Visual Evolution Strip (Lv1 -> Lv3 -> Lv6 -> Lv10 ULTIMATE!)
         const evoStrip = document.createElement('div');
         evoStrip.className = 'evo-strip';
         const labels = ['Nv.1', 'Nv.3', 'Nv.6', 'Nv.10★'];
@@ -395,7 +396,99 @@
     }
   }
 
-  // ==================== HUD & TOWER INSPECTOR (WITH REPAIR & REBUILD!) ====================
+  // ==================== NEXT WAVE PREVIEW & REPAIR ALL ====================
+  function getTowerSpriteKey(t) {
+    if (t.destroyed) return 'ruin';
+    if (t.level === 2 && t.branch && MKD.SPRITES[`${t.type}_${t.branch}`]) return `${t.type}_${t.branch}`;
+    if (t.level === 1 && MKD.SPRITES[`${t.type}_lv2`]) return `${t.type}_lv2`;
+    return t.type;
+  }
+
+  function renderWavePreview() {
+    const wrap = $('wave-preview');
+    if (!wrap) return;
+    const nextWaveNum = state.wave + 1;
+    const key = `${state.mapIndex}_${nextWaveNum}_${state.endless}`;
+    if (state.lastWavePreviewKey === key) return;
+    state.lastWavePreviewKey = key;
+    wrap.innerHTML = '';
+
+    const lbl = document.createElement('span');
+    lbl.className = 'wp-label';
+    lbl.textContent = 'PRÓX:';
+    wrap.appendChild(lbl);
+
+    if (nextWaveNum <= MKD.WAVES.length) {
+      const wDef = MKD.WAVES[nextWaveNum - 1];
+      const counts = new Map();
+      for (const g of wDef.spawns) counts.set(g.t, (counts.get(g.t) || 0) + g.n);
+      let shown = 0;
+      for (const [eid, cnt] of counts.entries()) {
+        if (shown >= 3) break;
+        const edef = MKD.ENEMIES[eid];
+        if (!edef || !MKD.SPRITES[eid]) continue;
+        const item = document.createElement('span');
+        item.className = 'wp-item' + (edef.boss ? ' wp-boss' : (edef.flying ? ' wp-air' : ''));
+        item.title = `${edef.name}${edef.flying ? ' (Voador)' : ''}${edef.boss ? ' (CHEFE)' : ''}`;
+        const sp = MKD.SPRITES[eid].right[0];
+        const cv = document.createElement('canvas');
+        cv.width = sp.width; cv.height = sp.height;
+        const ictx = cv.getContext('2d'); ictx.imageSmoothingEnabled = false; ictx.drawImage(sp, 0, 0);
+        const txt = document.createElement('span');
+        txt.textContent = edef.boss ? 'CHEFE' : `×${cnt}${edef.flying ? '▲' : ''}`;
+        item.appendChild(cv); item.appendChild(txt);
+        wrap.appendChild(item);
+        shown++;
+      }
+    } else {
+      const item = document.createElement('span');
+      item.className = 'wp-item wp-boss';
+      item.textContent = '∞ ÔMEGA';
+      wrap.appendChild(item);
+    }
+  }
+
+  function getDamagedTowersInfo() {
+    const list = [];
+    let totalCost = 0, minCost = Infinity;
+    for (const t of state.towers) {
+      const cost = t.destroyed ? getRebuildCost(t) : getRepairCost(t);
+      if (cost > 0) {
+        list.push({ t, cost, priority: t.destroyed ? 0 : (t.hp / Math.max(1, t.maxHp)) });
+        totalCost += cost;
+        if (cost < minCost) minCost = cost;
+      }
+    }
+    list.sort((a, b) => a.priority - b.priority);
+    return { list, totalCost, minCost };
+  }
+
+  function repairAllTowers() {
+    const info = getDamagedTowersInfo();
+    if (info.list.length === 0) return;
+    let fixed = 0;
+    for (const item of info.list) {
+      if (state.energy >= item.cost) {
+        state.energy -= item.cost;
+        item.t.destroyed = false;
+        item.t.hp = item.t.maxHp;
+        item.t.stunTimer = 0;
+        spawnBurst(item.t.x, item.t.y, '#4ade80', 12);
+        addFloat(item.t.x, item.t.y - 10, 'REPARADA!', '#4ade80');
+        fixed++;
+      }
+    }
+    if (fixed > 0) {
+      MKD.Audio.play('rebuild');
+      haptic(40);
+      recomputeBuffs();
+      updateHUD();
+    } else {
+      MKD.Audio.play('hurt');
+    }
+  }
+
+  // ==================== HUD & DOCKED TOWER INSPECTOR (ZERO MAP OVERLAP!) ====================
   function updateHUD() {
     if (state.screen !== 'play') return;
     $('hud-energy').textContent = Math.floor(state.energy);
@@ -403,15 +496,33 @@
     $('hud-wave').textContent = state.endless ? `∞ ${state.wave}` : `${Math.max(1, state.wave)}/${MKD.WAVES.length}`;
     $('hud-score').textContent = state.score;
 
+    renderWavePreview();
+
+    // Quick Repair-All button (appears whenever >= 1 tower is damaged or ruined!)
+    const repBtn = $('btn-repair-all');
+    if (repBtn) {
+      const dmgInfo = getDamagedTowersInfo();
+      if (dmgInfo.list.length > 0) {
+        repBtn.classList.remove('hidden');
+        repBtn.disabled = state.energy < dmgInfo.minCost;
+        $('repair-all-txt').textContent = `(${dmgInfo.list.length}) ${dmgInfo.totalCost}⚡`;
+      } else {
+        repBtn.classList.add('hidden');
+      }
+    }
+
     const h = state.hero;
     if (h) {
       const moveBtn = $('btn-hero-move');
       const skillBtn = $('btn-hero-skill');
+      const skillLbl = $('hero-skill-label');
       const hpBar = $('hero-hp-fill');
       const hpTxt = $('hero-hp-text');
       const xpBar = $('hero-xp-fill');
       const lvBadge = $('hero-lv-badge');
+      const dockName = $('hero-dock-name');
 
+      if (dockName) dockName.textContent = h.def.name.toUpperCase();
       lvBadge.textContent = h.level >= MKD.HERO_MAX_LVL ? 'NV.10★' : `NV.${h.level}`;
       lvBadge.classList.toggle('ult', h.tier === 3);
       const xpPct = h.level >= MKD.HERO_MAX_LVL ? 100 : Math.min(100, Math.round((h.xp / Math.max(1, h.xpNext)) * 100));
@@ -420,12 +531,13 @@
       if (!h.alive) {
         const cd = Math.ceil(h.respawnTimer);
         hpBar.style.width = '0%';
-        hpTxt.textContent = `☠ ${cd}s`;
+        hpTxt.textContent = `ABATIDO ${cd}s`;
         moveBtn.disabled = false;
         moveBtn.classList.toggle('armed', state.heroMoveMode);
         skillBtn.disabled = true;
         skillBtn.classList.remove('ready');
-        skillBtn.textContent = `☠ ${cd}s`;
+        skillBtn.style.setProperty('--cd-pct', '0%');
+        if (skillLbl) skillLbl.textContent = `RENASCE ${cd}s`;
       } else {
         const pct = Math.max(0, Math.round((h.hp / h.maxHp) * 100));
         hpBar.style.width = `${pct}%`;
@@ -435,11 +547,14 @@
         if (h.abilityCd <= 0) {
           skillBtn.disabled = false;
           skillBtn.classList.add('ready');
-          skillBtn.textContent = `★ ${h.skill.name}`;
+          skillBtn.style.setProperty('--cd-pct', '100%');
+          if (skillLbl) skillLbl.textContent = `★ ${h.skill.name}`;
         } else {
+          const cdPct = Math.max(0, Math.min(100, Math.round((1 - h.abilityCd / Math.max(1, h.skill.cd)) * 100)));
           skillBtn.disabled = true;
           skillBtn.classList.remove('ready');
-          skillBtn.textContent = `⏳ ${Math.ceil(h.abilityCd)}s`;
+          skillBtn.style.setProperty('--cd-pct', `${cdPct}%`);
+          if (skillLbl) skillLbl.textContent = `${Math.ceil(h.abilityCd)}s • ${h.skill.name}`;
         }
       }
     }
@@ -447,24 +562,28 @@
     const argoBtn = $('btn-argo');
     const apct = Math.min(100, Math.floor(state.argoCharge));
     $('argo-pct').textContent = state.argoMode ? 'TOQUE!' : `${apct}%`;
+    argoBtn.style.setProperty('--fill', `${apct}%`);
     argoBtn.disabled = apct < 100 && !state.argoMode;
     argoBtn.classList.toggle('ready', apct >= 100);
     argoBtn.classList.toggle('armed', state.argoMode);
 
     const waveBtn = $('btn-wave');
+    const waveLbl = $('btn-wave-label');
     if (!state.waveActive) {
-      waveBtn.textContent = state.wave === 0 ? '▶ ONDA 1' : `▶ ONDA ${state.wave + 1}`;
+      if (waveLbl) waveLbl.textContent = state.wave === 0 ? 'ONDA 1' : `ONDA ${state.wave + 1}`;
       waveBtn.classList.add('pulse');
     } else {
-      waveBtn.textContent = `ONDA ${state.wave}`;
+      if (waveLbl) waveLbl.textContent = `EM CURSO`;
       waveBtn.classList.remove('pulse');
     }
 
+    // Clear active highlight on tower build buttons while inspecting an existing tower!
+    const buildActive = !state.selectedTower && !state.argoMode && !state.heroMoveMode;
     for (const id of MKD.TOWER_ORDER) {
       const btn = $(`build-${id}`);
       if (!btn) continue;
       const def = MKD.TOWERS[id];
-      btn.classList.toggle('active', state.selectedBuild === id && !state.argoMode && !state.heroMoveMode);
+      btn.classList.toggle('active', buildActive && state.selectedBuild === id);
       btn.classList.toggle('poor', state.energy < def.cost);
     }
 
@@ -474,6 +593,10 @@
       bossBar.classList.remove('hidden');
       $('boss-name').textContent = boss.name;
       $('boss-hp-fill').style.width = `${Math.max(0, (boss.hp / boss.maxHp) * 100)}%`;
+      const shFill = $('boss-shield-fill');
+      if (shFill) shFill.style.width = boss.nmMaxShield > 0 ? `${Math.max(0, (boss.nmShield / boss.nmMaxShield) * 100)}%` : '0%';
+      const hpNum = $('boss-hp-num');
+      if (hpNum) hpNum.textContent = `${Math.ceil(boss.hp)}/${boss.maxHp}`;
     } else {
       bossBar.classList.add('hidden');
     }
@@ -483,12 +606,28 @@
 
   function updateInspector() {
     const panel = $('tower-inspector');
+    const buildPanel = $('build-panel');
     const t = state.selectedTower;
     if (!t || state.screen !== 'play') {
       panel.classList.add('hidden');
+      if (buildPanel) buildPanel.classList.remove('hidden');
       return;
     }
+    if (buildPanel) buildPanel.classList.add('hidden');
     panel.classList.remove('hidden');
+
+    // Render tower icon into inspector
+    const iCanvas = $('insp-icon');
+    if (iCanvas) {
+      const spKey = getTowerSpriteKey(t);
+      const sp = MKD.SPRITES[spKey][0];
+      iCanvas.width = sp.width; iCanvas.height = sp.height;
+      const ictx = iCanvas.getContext('2d');
+      ictx.imageSmoothingEnabled = false;
+      ictx.clearRect(0, 0, iCanvas.width, iCanvas.height);
+      ictx.drawImage(sp, 0, 0);
+    }
+
     const def = MKD.TOWERS[t.type];
     const st = getTowerStats(t);
     const effRange = Math.round(st.range + (t.rangeBonus || 0));
@@ -501,11 +640,10 @@
     const sellBtn = $('btn-sell');
 
     if (t.destroyed) {
-      // DESTROYED RUINS MODE!
       const rCost = getRebuildCost(t);
       const scrapVal = Math.floor(t.totalSpent * 0.25);
-      $('insp-name').textContent = `🔥 RUÍNAS: ${st.title} (Nv.${t.level + 1}${t.branch ? t.branch.toUpperCase() : ''})`;
-      $('insp-stats').textContent = 'ESTRUTURA DESTRUÍDA • Reconstrua mantendo todas as evoluções!';
+      $('insp-name').textContent = `RUÍNAS: ${st.title} (Nv.${t.level + 1}${t.branch ? t.branch.toUpperCase() : ''})`;
+      $('insp-stats').textContent = 'DESTRUÍDA • Reconstrua mantendo todas as evoluções!';
 
       upSingle.classList.add('hidden');
       branchWrap.classList.add('hidden');
@@ -514,25 +652,23 @@
 
       rebuildBtn.classList.remove('hidden');
       rebuildBtn.disabled = state.energy < rCost;
-      rebuildBtn.textContent = `🔧 RECONSTRUIR (${rCost}⚡)`;
+      rebuildBtn.textContent = `RECONSTRUIR (${rCost}⚡)`;
 
       sellBtn.textContent = `LIMPAR (+${scrapVal}⚡)`;
-      $('build-tip').textContent = `Torre destruída pelos Kaijus! Pague ${rCost}⚡ para reconstruir ou limpe os escombros.`;
       return;
     }
 
-    // ACTIVE TOWER MODE
     rebuildBtn.classList.add('hidden');
     targetBtn.classList.remove('hidden');
 
     $('insp-name').textContent = `${st.title} (Nv.${t.level + 1}${t.branch ? t.branch.toUpperCase() : ''})`;
-    $('insp-stats').textContent = `HP ${Math.ceil(t.hp)}/${t.maxHp} • DANO ${Math.round(st.dmg)} • ALC ${effRange}${t.buffed ? ' • ⚡RADAR' : ''}`;
+    $('insp-stats').textContent = `HP ${Math.ceil(t.hp)}/${t.maxHp} • DANO ${Math.round(st.dmg)} • ALC ${effRange}${t.buffed ? ' • RADAR' : ''}`;
 
     const repCost = getRepairCost(t);
     if (repCost > 0) {
       repairBtn.classList.remove('hidden');
       repairBtn.disabled = state.energy < repCost;
-      repairBtn.textContent = `🔧 REPARAR (${repCost}⚡)`;
+      repairBtn.textContent = `REPARAR (${repCost}⚡)`;
     } else {
       repairBtn.classList.add('hidden');
     }
@@ -542,7 +678,7 @@
       branchWrap.classList.add('hidden');
       const cost = def.levels[0].upgradeCost;
       upSingle.disabled = state.energy < cost;
-      upSingle.textContent = `▲ EVOLUIR NV.2 (${cost}⚡)`;
+      upSingle.textContent = `▲ NV.2 (${cost}⚡)`;
     } else if (t.level === 1) {
       upSingle.classList.add('hidden');
       branchWrap.classList.remove('hidden');
@@ -556,14 +692,13 @@
       upSingle.classList.remove('hidden');
       branchWrap.classList.add('hidden');
       upSingle.disabled = true;
-      upSingle.textContent = '★ ESPECIALIZAÇÃO MÁXIMA';
+      upSingle.textContent = '★ NV. MÁX';
     }
 
     const sellVal = Math.floor(t.totalSpent * 0.7);
     sellBtn.textContent = `VENDER (+${sellVal}⚡)`;
     const modes = { first: '1º', strong: 'FORTE', near: 'PERTO' };
     targetBtn.textContent = `ALVO: ${modes[t.targetMode]}`;
-    $('build-tip').textContent = `Inspecionando ${st.title} — ${t.level === 1 ? 'Escolha sua especialização final (3A ou 3B)!' : def.desc}`;
   }
 
   // ==================== START / RESET MAP ====================
@@ -578,6 +713,7 @@
     state.maxLives = state.mapDef.startLives;
     state.score = 0;
     state.wave = 0;
+    state.lastWavePreviewKey = '';
     state.endless = false;
     state.waveActive = false;
     state.spawnQueue = [];
@@ -617,19 +753,22 @@
     shell.classList.remove('hidden');
     shell.classList.toggle('nightmare-mode', state.nightmareMode);
     const nmPill = $('hud-nightmare-pill');
+    const nmLbl = $('hud-nm-label');
     if (nmPill) {
       nmPill.classList.toggle('hidden', !state.nightmareMode);
-      if (state.nightmareMode && state.mapDef.nightmare) nmPill.textContent = `☠ ${state.mapDef.nightmare.badge}`;
+      if (state.nightmareMode && state.mapDef.nightmare && nmLbl) {
+        nmLbl.textContent = state.mapDef.nightmare.badge.replace(/^[^\wÀ-ÿ]+\s*/, '');
+      }
     }
     $('btn-speed').textContent = '1x';
 
     const pathCount = MKD.getMapPaths(state.mapDef).length;
     if (state.nightmareMode && state.mapDef.nightmare) {
-      showBanner(`☠ NIGHTMARE: ${state.mapDef.name.toUpperCase()}`, `${state.mapDef.nightmare.name} • HP +65% • 5 Mutações Ativas!`, 3.6);
+      showBanner(`NIGHTMARE: ${state.mapDef.name.toUpperCase()}`, `${state.mapDef.nightmare.name} • HP +65% • 5 Mutações!`, 3.4);
       MKD.Audio.play('nightmare_alarm');
       haptic(110);
     } else {
-      showBanner(state.mapDef.name.toUpperCase(), `${state.hero.def.name} (Nv.1) • ${pathCount > 1 ? '⚠ 2 ROTAS DE INVASÃO!' : state.hero.skill.name}`, 3.2);
+      showBanner(state.mapDef.name.toUpperCase(), `${state.hero.def.name} (Nv.1) • ${pathCount > 1 ? '2 ROTAS DE INVASÃO!' : state.hero.skill.name}`, 3.0);
       MKD.Audio.play('hero_up');
     }
     updateHUD();
@@ -804,7 +943,7 @@
           x: c * T + T / 2, y: r * T + T / 2,
           level: 0, branch: null,
           hp: lv0.hp, maxHp: lv0.hp, destroyed: false, hitFlash: 0,
-          cd: 0, fireAnim: 0, stunTimer: 0,
+          cd: 0, fireAnim: 0, muzzleTimer: 0, aimAngle: 0, stunTimer: 0,
           buffed: false, buffMult: 1, rangeBonus: 0,
           targetMode: 'first', totalSpent: def.cost, facing: 'right',
         };
@@ -856,7 +995,7 @@
       addFloat(t.x, t.y - 10, 'DESTRUÍDA!', '#ef4444');
       recomputeBuffs();
     }
-    if (state.selectedTower === t) updateInspector();
+    updateHUD();
   }
 
   function rebuildSelected() {
@@ -1564,6 +1703,7 @@
     const globalBuff = state.mothraOverclockTimer > 0 ? 1.55 : 1.0;
     for (const t of state.towers) {
       if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt);
+      if (t.muzzleTimer > 0) t.muzzleTimer = Math.max(0, t.muzzleTimer - dt);
       if (t.destroyed) {
         if (Math.random() < dt * 4) state.particles.push({ x: t.x + (Math.random() - 0.5) * 10, y: t.y - 4, vx: (Math.random() - 0.5) * 6, vy: -14, life: 0.55, maxLife: 0.55, color: Math.random() > 0.35 ? '#64748b' : '#f97316', size: 2 });
         continue;
@@ -1585,49 +1725,54 @@
       if (inRange.length === 0) continue;
       inRange.sort((a, b) => b.sc - a.sc);
       const target = inRange[0].e;
-      t.cd = st.rate; t.fireAnim = 1; t.facing = target.x >= t.x ? 'right' : 'left';
+      t.cd = st.rate; t.fireAnim = 1; t.muzzleTimer = 0.14;
+      t.facing = target.x >= t.x ? 'right' : 'left';
+      t.aimAngle = Math.atan2(target.y - (t.y - 3), target.x - t.x);
+      const mx = t.x + Math.cos(t.aimAngle) * 7, my = (t.y - 3) + Math.sin(t.aimAngle) * 7;
 
       if (t.type === 'maser') {
         if (st.chain) {
           let cur = target; const hitSet = new Set([cur]);
-          state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 4, x2: cur.x, y2: cur.y, color: '#a5f3fc', width: 3, life: 0.16, maxLife: 0.16 });
-          damageEnemy(cur, st.dmg, {}); spawnBurst(cur.x, cur.y, '#38bdf8', 4);
+          state.beams.push({ kind: 'electric', x1: mx, y1: my, x2: cur.x, y2: cur.y, color: '#38bdf8', width: 2, life: 0.18, maxLife: 0.18 });
+          damageEnemy(cur, st.dmg, {}); spawnBurst(cur.x, cur.y, '#38bdf8', 5);
           for (let j = 1; j < st.chain; j++) {
             let nextE = null, bd = st.chainRange || 44;
             for (const cand of state.enemies) { if (cand.dead || hitSet.has(cand)) continue; const dd = Math.hypot(cand.x - cur.x, cand.y - cur.y); if (dd < bd) { bd = dd; nextE = cand; } }
             if (!nextE) break;
-            hitSet.add(nextE); state.beams.push({ kind: 'line', x1: cur.x, y1: cur.y, x2: nextE.x, y2: nextE.y, color: '#fde047', width: 2, life: 0.16, maxLife: 0.16 });
+            hitSet.add(nextE); state.beams.push({ kind: 'electric', x1: cur.x, y1: cur.y, x2: nextE.x, y2: nextE.y, color: '#fde047', width: 2, life: 0.18, maxLife: 0.18 });
             damageEnemy(nextE, Math.round(st.dmg * 0.8), {}); cur = nextE;
           }
         } else {
-          state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 4, x2: target.x, y2: target.y, color: t.branch === 'b' ? '#fde047' : '#38bdf8', width: t.branch === 'b' ? 3 : 2, life: 0.13, maxLife: 0.13 });
+          state.beams.push({ kind: 'electric', x1: mx, y1: my, x2: target.x, y2: target.y, color: t.branch === 'b' ? '#fde047' : '#38bdf8', width: t.branch === 'b' ? 3 : 2, life: 0.15, maxLife: 0.15 });
           damageEnemy(target, st.dmg, {}); spawnBurst(target.x, target.y, '#38bdf8', 4);
         }
         MKD.Audio.play('maser');
       } else if (t.type === 'cryo') {
-        state.projectiles.push({ kind: 'cryo', x: t.x, y: t.y - 4, tx: target.x, ty: target.y, target, speed: 195, dmg: st.dmg, splash: st.splash, slow: st.slow, slowDur: st.slowDur, freezeDur: st.freezeDur || 0, vuln: st.vuln || 0, vulnDur: st.vulnDur || 0, color: t.branch === 'b' ? '#c084fc' : '#7dd3fc' });
+        state.projectiles.push({ kind: 'cryo', x: t.x, y: t.y - 5, sx: t.x, sy: t.y - 5, tx: target.x, ty: target.y, target, speed: 195, dmg: st.dmg, splash: st.splash, slow: st.slow, slowDur: st.slowDur, freezeDur: st.freezeDur || 0, vuln: st.vuln || 0, vulnDur: st.vulnDur || 0, color: t.branch === 'b' ? '#c084fc' : '#7dd3fc' });
         MKD.Audio.play('cryo');
       } else if (t.type === 'orca') {
         const shots = st.multiShot || 1;
         for (let s = 0; s < shots; s++) {
           const tgt = inRange[s % inRange.length].e, ox = shots > 1 ? (s === 0 ? -5 : 5) : 0;
-          state.projectiles.push({ kind: st.heavyShell ? 'orca_heavy' : 'orca', x: t.x + ox, y: t.y - 5, tx: tgt.x, ty: tgt.y, target: tgt, speed: st.heavyShell ? 125 : 165, dmg: st.dmg, splash: st.splash, color: st.heavyShell ? '#f472b6' : '#f97316' });
+          const sx = t.x + ox, sy = t.y - 5;
+          const totalDist = Math.max(12, Math.hypot(tgt.x - sx, tgt.y - sy));
+          state.projectiles.push({ kind: st.heavyShell ? 'orca_heavy' : 'orca', x: sx, y: sy, sx, sy, totalDist, arcH: st.heavyShell ? 28 : 18, tx: tgt.x, ty: tgt.y, target: tgt, speed: st.heavyShell ? 125 : 165, dmg: st.dmg, splash: st.splash, color: st.heavyShell ? '#f472b6' : '#f97316' });
         }
         MKD.Audio.play('orca');
       } else if (t.type === 'railgun') {
         if (st.pierceLine) {
           const ang = Math.atan2(target.y - t.y, target.x - t.x), ex = t.x + Math.cos(ang) * (effRange + 24), ey = t.y + Math.sin(ang) * (effRange + 24);
-          state.beams.push({ kind: 'atomic', x1: t.x, y1: t.y - 4, x2: ex, y2: ey, color: '#a5f3fc', width: 5, life: 0.25, maxLife: 0.25 });
+          state.beams.push({ kind: 'rail', x1: mx, y1: my, x2: ex, y2: ey, color: '#38bdf8', width: 5, life: 0.28, maxLife: 0.28 });
           for (const e of state.enemies) if (!e.dead && pointToSegmentDist(e.x, e.y, t.x, t.y, ex, ey) <= 13) { damageEnemy(e, st.dmg, { armorPierce: true }); spawnBurst(e.x, e.y, '#a5f3fc', 6); }
           state.shake = Math.max(state.shake, 2.5);
         } else if (st.burst) {
           for (let b = 0; b < st.burst; b++) {
             const tgt = inRange[b % inRange.length].e;
-            state.beams.push({ kind: 'line', x1: t.x + (b - 1) * 3, y1: t.y - 4, x2: tgt.x, y2: tgt.y, color: '#fde047', width: 2, life: 0.14, maxLife: 0.14 });
+            state.beams.push({ kind: 'rail', x1: mx + (b - 1) * 2, y1: my, x2: tgt.x, y2: tgt.y, color: '#fde047', width: 2, life: 0.16, maxLife: 0.16 });
             damageEnemy(tgt, st.dmg, { armorPierce: true }); spawnBurst(tgt.x, tgt.y, '#fde047', 4);
           }
         } else {
-          state.beams.push({ kind: 'line', x1: t.x, y1: t.y - 4, x2: target.x, y2: target.y, color: '#a5f3fc', width: 3, life: 0.18, maxLife: 0.18 });
+          state.beams.push({ kind: 'rail', x1: mx, y1: my, x2: target.x, y2: target.y, color: '#a5f3fc', width: 3, life: 0.2, maxLife: 0.2 });
           damageEnemy(target, st.dmg, { armorPierce: true }); spawnBurst(target.x, target.y, '#a5f3fc', 6);
         }
         MKD.Audio.play('railgun');
@@ -1649,6 +1794,12 @@
       const p = state.projectiles[i];
       if (p.target && !p.target.dead) { p.tx = p.target.x; p.ty = p.target.y; }
       const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy), step = p.speed * dt;
+      p.ang = Math.atan2(dy, dx);
+      if ((p.kind === 'sam' || p.kind === 'sam_heavy') && Math.random() < 0.65) {
+        state.particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 10, vy: (Math.random() - 0.5) * 10, life: 0.22, maxLife: 0.22, color: '#cbd5e1', size: 2 });
+      } else if (p.kind === 'cryo' && Math.random() < 0.4) {
+        state.particles.push({ x: p.x, y: p.y, vx: 0, vy: 6, life: 0.2, maxLife: 0.2, color: '#e0f2fe', size: 1 });
+      }
       if (d <= step + 3) {
         if (p.splash) {
           spawnBurst(p.tx, p.ty, p.color, p.kind === 'orca_heavy' ? 24 : 11);
@@ -1711,14 +1862,84 @@
     $('result-overlay').classList.remove('hidden');
   }
 
-  // ==================== RENDER PIXEL ART CANVAS ====================
+  // ==================== LAYERED 16-BIT PIXEL ART RENDER PIPELINE ====================
+  function drawPixelLine(x1, y1, x2, y2, color, thick) {
+    let ix1 = Math.round(x1), iy1 = Math.round(y1), ix2 = Math.round(x2), iy2 = Math.round(y2);
+    const dx = Math.abs(ix2 - ix1), dy = Math.abs(iy2 - iy1);
+    const sx = ix1 < ix2 ? 1 : -1, sy = iy1 < iy2 ? 1 : -1;
+    let err = dx - dy;
+    const sz = Math.max(1, Math.round(thick || 1));
+    const half = Math.floor(sz / 2);
+    ctx.fillStyle = color;
+    while (true) {
+      ctx.fillRect(ix1 - half, iy1 - half, sz, sz);
+      if (ix1 === ix2 && iy1 === iy2) break;
+      const e2 = err * 2;
+      if (e2 > -dy) { err -= dy; ix1 += sx; }
+      if (e2 < dx) { err += dx; iy1 += sy; }
+    }
+  }
+
+  function drawElectricBeam(x1, y1, x2, y2, color, width) {
+    const segs = 5;
+    const dx = x2 - x1, dy = y2 - y1, len = Math.max(1, Math.hypot(dx, dy));
+    const nx = -dy / len, ny = dx / len;
+    let px = x1, py = y1;
+    for (let i = 1; i <= segs; i++) {
+      const t = i / segs;
+      const jit = i === segs ? 0 : (Math.sin(state.tick * 45 + i * 7.3) * 5 + (Math.random() - 0.5) * 4);
+      const nxP = x1 + dx * t + nx * jit;
+      const nyP = y1 + dy * t + ny * jit;
+      drawPixelLine(px, py, nxP, nyP, color, width + 1);
+      drawPixelLine(px, py, nxP, nyP, '#ffffff', 1);
+      px = nxP; py = nyP;
+    }
+  }
+
+  // Authentic Bresenham / Midpoint Pixel Circle (zero blurry anti-aliased vectors!)
+  function drawPixelCircle(cx, cy, r, fill, stroke, dashed) {
+    const icx = Math.round(cx), icy = Math.round(cy), ir = Math.max(1, Math.round(r));
+    if (fill) {
+      ctx.fillStyle = fill;
+      for (let dy = -ir; dy <= ir; dy++) {
+        const span = Math.floor(Math.sqrt(ir * ir - dy * dy));
+        ctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+      }
+    }
+    if (stroke) {
+      ctx.fillStyle = stroke;
+      let x = ir, y = 0, err = 1 - ir, step = 0;
+      while (x >= y) {
+        if (!dashed || (step % 3 !== 0)) {
+          ctx.fillRect(icx + x, icy + y, 1, 1);
+          ctx.fillRect(icx + y, icy + x, 1, 1);
+          ctx.fillRect(icx - y, icy + x, 1, 1);
+          ctx.fillRect(icx - x, icy + y, 1, 1);
+          ctx.fillRect(icx - x, icy - y, 1, 1);
+          ctx.fillRect(icx - y, icy - x, 1, 1);
+          ctx.fillRect(icx + y, icy - x, 1, 1);
+          ctx.fillRect(icx + x, icy - y, 1, 1);
+        }
+        y++; step++;
+        if (err < 0) err += 2 * y + 1;
+        else { x--; err += 2 * (y - x + 1); }
+      }
+    }
+  }
+
   function render() {
     if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
-    if (state.screen === 'menu') { ctx.fillStyle = '#090b12'; ctx.fillRect(0, 0, MKD.W, MKD.H); return; }
+    if (state.screen === 'menu') {
+      updateMenuPreviewAnim();
+      ctx.fillStyle = '#070a12'; ctx.fillRect(0, 0, MKD.W, MKD.H);
+      return;
+    }
 
     ctx.save();
     if (state.shake > 0.3) ctx.translate(Math.round((Math.random() - 0.5) * state.shake), Math.round((Math.random() - 0.5) * state.shake));
+
+    // ==================== LAYER 1: WORLD TERRAIN, PORTALS & ON-DEMAND GRID ====================
     ctx.drawImage(state.mapCanvas, 0, 0);
 
     const T = MKD.TILE;
@@ -1726,11 +1947,13 @@
     const nm = state.mapDef.nightmare;
     const blink = Math.floor(state.tick * 3) % 2 === 0;
     const sh = Math.floor(state.tick * 4) % 4;
+    const animFrame = Math.floor(state.tick * 4) % 2;
 
-    ctx.fillStyle = (isNm && state.mapDef.id === 'skull') ? 'rgba(253,224,71,0.42)' : (state.mapDef.id === 'hollow' ? 'rgba(165,243,252,0.32)' : 'rgba(255,255,255,0.20)');
+    // Animated water highlights
+    ctx.fillStyle = (isNm && state.mapDef.id === 'skull') ? 'rgba(253,224,71,0.42)' : (state.mapDef.id === 'hollow' ? 'rgba(165,243,252,0.34)' : 'rgba(255,255,255,0.22)');
     for (const [wc, wr] of state.mapDef.waterTiles || []) { ctx.fillRect(wc * T + 3 + sh * 2, wr * T + 9, 6, 1); ctx.fillRect(wc * T + 14 - sh * 2, wr * T + 17, 5, 1); }
 
-    // Animated Nightmare glowing fissures & scorched meteor craters on terrain!
+    // Animated Nightmare glowing fissures & scorched meteor craters
     if (isNm && nm && nm.fissures) {
       const pulse = 0.35 + 0.35 * Math.sin(state.tick * 6);
       const glowCol = nm.weather === 'gravity_rift' ? `rgba(192,132,252,${pulse.toFixed(2)})` : (nm.weather === 'blizzard_abyss' ? `rgba(251,191,36,${pulse.toFixed(2)})` : `rgba(249,115,22,${pulse.toFixed(2)})`);
@@ -1743,19 +1966,28 @@
     }
     if (isNm && state.hazards.craters.length > 0) {
       for (const cr of state.hazards.craters) {
-        drawPixelCircle(cr.x, cr.y, 9, 'rgba(9,11,18,0.72)', '#7c2d12');
+        drawPixelCircle(cr.x, cr.y, 9, 'rgba(7,10,18,0.72)', '#7c2d12');
         drawPixelCircle(cr.x, cr.y, 4, blink ? 'rgba(249,115,22,0.65)' : 'rgba(239,68,68,0.45)', null);
       }
     }
 
-    // Pulse ALL invasion portals (single or dual lane!)
+    // Pulse ALL invasion portals + animated directional arrows (» on Route A / B) before/during waves!
     const paths = MKD.getMapPaths(state.mapDef);
-    paths.forEach((wps) => {
+    paths.forEach((wps, pIdx) => {
       const wp0 = wps[0];
-      ctx.fillStyle = `rgba(239,68,68,${(0.25 + 0.24 * Math.sin(state.tick * 5)).toFixed(2)})`;
-      ctx.fillRect(wp0[0] * T, wp0[1] * T, T, T);
+      const px = wp0[0] * T, py = wp0[1] * T;
+      ctx.fillStyle = `rgba(239,68,68,${(0.24 + 0.22 * Math.sin(state.tick * 5)).toFixed(2)})`;
+      ctx.fillRect(px, py, T, T);
       ctx.fillStyle = '#fde047';
-      ctx.fillRect(wp0[0] * T + 2, wp0[1] * T + 4 + (Math.floor(state.tick * 12) % 14), 2, 3);
+      ctx.fillRect(px + 2, py + 4 + (Math.floor(state.tick * 12) % 14), 2, 3);
+      // Animated chevron arrows pointing into the lane when ready for next wave!
+      if (!state.waveActive || state.spawnQueue.length > 0) {
+        const shift = Math.floor(state.tick * 16) % 14;
+        const ax = px + 18 + shift, ay = py + 12;
+        ctx.fillStyle = pIdx === 0 ? '#fde047' : '#38bdf8';
+        ctx.fillRect(ax, ay - 3, 2, 2); ctx.fillRect(ax + 2, ay - 1, 2, 2); ctx.fillRect(ax, ay + 1, 2, 2);
+        ctx.fillRect(ax - 5, ay - 3, 2, 2); ctx.fillRect(ax - 3, ay - 1, 2, 2); ctx.fillRect(ax - 5, ay + 1, 2, 2);
+      }
     });
 
     for (const d of state.mapDef.decor || []) {
@@ -1782,185 +2014,172 @@
     const lastWp = paths[0][paths[0].length - 1];
     if (MKD.SPRITES.base) { const bx = lastWp[0] * T - 4, by = lastWp[1] * T - 2; ctx.drawImage(MKD.SPRITES.base, bx, by); ctx.fillStyle = blink ? (isNm ? '#ef4444' : '#a5f3fc') : '#38bdf8'; ctx.fillRect(bx + 14, by, 2, 2); }
 
+    // On-Demand Tactical Build Grid (only shown while hovering to build — keeps battlefield clean!)
+    if (state.hoverTile && state.selectedBuild && !state.selectedTower && !state.argoMode && !state.heroMoveMode) {
+      const { c, r } = state.hoverTile;
+      ctx.fillStyle = isNm ? 'rgba(248,113,113,0.18)' : 'rgba(148,163,184,0.18)';
+      for (let rr = Math.max(0, r - 2); rr <= Math.min(MKD.ROWS - 1, r + 2); rr++) {
+        for (let cc = Math.max(0, c - 2); cc <= Math.min(MKD.COLS - 1, c + 2); cc++) {
+          if (!canPlace(cc, rr)) continue;
+          const gx = cc * T, gy = rr * T;
+          ctx.fillRect(gx + 2, gy + 2, 3, 1); ctx.fillRect(gx + 2, gy + 2, 1, 3);
+          ctx.fillRect(gx + T - 5, gy + T - 3, 3, 1); ctx.fillRect(gx + T - 3, gy + T - 5, 1, 3);
+        }
+      }
+      const def = MKD.TOWERS[state.selectedBuild], ok = canPlace(c, r) && state.energy >= def.cost;
+      drawPixelCircle(c * T + 12, r * T + 12, def.levels[0].range, ok ? 'rgba(34,197,94,0.10)' : 'rgba(239,68,68,0.10)', ok ? '#4ade80' : '#f87171', true);
+      ctx.fillStyle = ok ? 'rgba(34,197,94,0.28)' : 'rgba(239,68,68,0.34)'; ctx.fillRect(c * T + 1, r * T + 1, T - 2, T - 2);
+    }
+
+    // Selected Tower Range Ring (crisp pixel circle!)
     if (state.selectedTower) {
       const st = state.selectedTower, stats = getTowerStats(st), effR = stats.range + (st.rangeBonus || 0);
       if (!st.destroyed) {
-        drawPixelCircle(st.x, st.y, effR, 'rgba(56,189,248,0.16)', '#38bdf8');
-        if (st.type === 'radar') drawPixelCircle(st.x, st.y, stats.buffRange || 62, 'rgba(253,224,71,0.10)', '#fde047');
+        drawPixelCircle(st.x, st.y, effR, 'rgba(56,189,248,0.12)', '#38bdf8', true);
+        if (st.type === 'radar') drawPixelCircle(st.x, st.y, stats.buffRange || 62, 'rgba(253,224,71,0.08)', '#fde047', true);
       }
       ctx.strokeStyle = st.destroyed ? '#f97316' : '#fde047'; ctx.lineWidth = 1;
       ctx.strokeRect(st.c * T + 0.5, st.r * T + 0.5, T - 1, T - 1);
     }
 
-    if (state.hoverTile && state.selectedBuild && !state.argoMode && !state.heroMoveMode) {
-      const { c, r } = state.hoverTile, def = MKD.TOWERS[state.selectedBuild], ok = canPlace(c, r) && state.energy >= def.cost;
-      drawPixelCircle(c * T + 12, r * T + 12, def.levels[0].range, ok ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)', ok ? '#22c55e' : '#ef4444');
-      ctx.fillStyle = ok ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.35)'; ctx.fillRect(c * T + 1, r * T + 1, T - 2, T - 2);
-    }
-
-    // Human Towers + Smoking Ruins + Tower HP Bars!
-    const animFrame = Math.floor(state.tick * 4) % 2;
+    // ==================== LAYER 2: ENTITIES (TOWERS, HERO, ENEMIES) ====================
+    // Human Towers (20x20 Lv1/Lv2/3A/3B + Directional Rotating Turret Barrel + Recoil + Muzzle Flash!)
     for (const t of state.towers) {
       if (t.destroyed) {
-        ctx.fillStyle = 'rgba(239,68,68,0.22)'; ctx.fillRect(t.c * T + 1, t.r * T + 1, T - 2, T - 2);
+        ctx.fillStyle = 'rgba(239,68,68,0.20)'; ctx.fillRect(t.c * T + 1, t.r * T + 1, T - 2, T - 2);
         const rSp = MKD.SPRITES.ruin[animFrame];
-        ctx.drawImage(rSp, Math.round(t.x - 8), Math.round(t.y - 8));
-        if (blink) {
-          ctx.fillStyle = '#090b12'; ctx.fillRect(t.x - 6, t.y - 12, 12, 7);
-          ctx.fillStyle = '#f97316'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
-          ctx.fillText('FIX', Math.round(t.x), Math.round(t.y - 6));
-        }
+        ctx.drawImage(rSp, Math.round(t.x - rSp.width / 2), Math.round(t.y - rSp.height / 2));
         continue;
       }
 
-      ctx.fillStyle = '#090b12'; ctx.fillRect(t.c * T + 2, t.r * T + 17, 20, 5);
-      ctx.fillStyle = t.level === 2 ? (t.branch === 'a' ? '#0ea5e9' : '#db2777') : (t.level === 1 ? '#eab308' : '#334155');
-      ctx.fillRect(t.c * T + 3, t.r * T + 18, 18, 3);
       if (t.buffed || state.mothraOverclockTimer > 0) {
-        ctx.fillStyle = state.mothraOverclockTimer > 0 ? 'rgba(253,224,71,0.55)' : 'rgba(253,224,71,0.30)';
-        ctx.fillRect(t.c * T + 3, t.r * T + 20, 18, 2);
+        drawPixelCircle(t.x, t.y + 4, 11, null, state.mothraOverclockTimer > 0 ? '#fde047' : 'rgba(253,224,71,0.5)', true);
       }
 
-      let spKey = t.type;
-      if (t.level === 2 && t.branch && MKD.SPRITES[`${t.type}_${t.branch}`]) spKey = `${t.type}_${t.branch}`;
+      const spKey = getTowerSpriteKey(t);
       const sp = MKD.SPRITES[spKey][t.fireAnim > 0.3 ? 1 : 0];
-      const tx = Math.round(t.x - sp.width / 2), ty = Math.round(t.y - sp.height / 2 - 2);
+      const tx = Math.round(t.x - sp.width / 2), ty = Math.round(t.y - sp.height / 2 - 1);
       ctx.drawImage(sp, tx, ty);
 
-      if (t.hitFlash > 0) { ctx.fillStyle = 'rgba(239,68,68,0.48)'; ctx.fillRect(tx + 2, ty + 2, sp.width - 4, sp.height - 4); }
+      // Directional Aiming Barrel + Recoil for ballistic/beam turrets!
+      if (t.type === 'maser' || t.type === 'orca' || t.type === 'railgun' || t.type === 'sam') {
+        const ang = t.aimAngle || 0;
+        const recoil = t.fireAnim > 0.5 ? -2 : 0;
+        const bLen = (t.type === 'railgun' ? 9 : 7) + (t.level === 2 ? 2 : 0) + recoil;
+        const ox = t.x, oy = t.y - 3;
+        const bx2 = ox + Math.cos(ang) * bLen, by2 = oy + Math.sin(ang) * bLen;
+        drawPixelLine(ox, oy, bx2, by2, '#070a12', 4);
+        const barrelCol = t.type === 'railgun' ? '#e2e8f0' : (t.type === 'orca' ? '#fb923c' : (t.type === 'sam' ? '#4ade80' : '#7dd3fc'));
+        drawPixelLine(ox, oy, bx2, by2, barrelCol, 2);
+        // Muzzle Flash on fire!
+        if (t.muzzleTimer > 0) {
+          const fx = Math.round(ox + Math.cos(ang) * (bLen + 2)), fy = Math.round(oy + Math.sin(ang) * (bLen + 2));
+          ctx.fillStyle = '#fde047'; ctx.fillRect(fx - 2, fy - 2, 5, 5);
+          ctx.fillStyle = '#ffffff'; ctx.fillRect(fx - 1, fy - 1, 3, 3);
+        }
+      }
 
+      // Clean silhouette hit-flash on tower damage
+      if (t.hitFlash > 0 && MKD.SPRITES[`${t.type}_flash`]) {
+        ctx.save(); ctx.globalAlpha = 0.65;
+        ctx.drawImage(MKD.SPRITES[`${t.type}_flash`], tx, ty);
+        ctx.restore();
+      }
+
+      // Level pips
       for (let lv = 0; lv <= t.level; lv++) {
+        ctx.fillStyle = '#070a12'; ctx.fillRect(t.c * T + 3 + lv * 5, t.r * T, 5, 5);
         ctx.fillStyle = t.level === 2 ? (t.branch === 'a' ? '#38bdf8' : '#f472b6') : '#fde047';
         ctx.fillRect(t.c * T + 4 + lv * 5, t.r * T + 1, 3, 3);
       }
-
-      if (t.hp < t.maxHp) {
-        const bw = 18, bx = Math.round(t.x - bw / 2), by = t.r * T + 21;
-        ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
-        const hr = Math.max(0, t.hp / t.maxHp);
-        ctx.fillStyle = hr > 0.5 ? '#22c55e' : (hr > 0.25 ? '#eab308' : '#ef4444');
-        ctx.fillRect(bx, by, Math.ceil(bw * hr), 2);
-      }
-
       if (t.stunTimer > 0) { ctx.fillStyle = animFrame ? '#c084fc' : '#fde047'; ctx.fillRect(t.x - 4, t.y - 10, 8, 2); ctx.fillRect(t.x - 1, t.y - 13, 2, 8); }
     }
 
-    // EVOLVING HERO TITAN!
+    // EVOLVING HERO TITAN (3-Frame Animation: Walk1 / Walk2 / Attack-Roar!)
     const h = state.hero;
+    let heroBarPos = null;
     if (h) {
       ctx.fillStyle = h.def.color;
       ctx.fillRect(Math.round(h.rallyX) - 1, Math.round(h.rallyY) - 8, 2, 9);
       ctx.fillRect(Math.round(h.rallyX) + 1, Math.round(h.rallyY) - 8, 5, 3);
 
       if (!h.alive) {
-        drawPixelCircle(h.rallyX, h.rallyY, 13, 'rgba(9,11,18,0.65)', '#f87171');
-        ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
-        ctx.fillText(`${Math.ceil(h.respawnTimer)}s`, Math.round(h.rallyX), Math.round(h.rallyY) + 3);
+        drawPixelCircle(h.rallyX, h.rallyY, 13, 'rgba(7,10,18,0.68)', '#f87171');
       } else {
         const tierPair = MKD.SPRITES[h.def.spriteKey][h.tier];
-        const frameIdx = (h.fireAnim > 0.25 || (h.moving && animFrame === 1) || (h.def.flying && animFrame === 1)) ? 1 : 0;
+        const frameIdx = h.fireAnim > 0.25 ? 2 : (((h.moving || h.def.flying) && animFrame === 1) ? 1 : 0);
         const sp = tierPair[h.facing][frameIdx];
-        const sc = MKD.HERO_TIER_SCALES[h.tier] || 1.1;
+        const sc = MKD.HERO_TIER_SCALES[h.tier] || 1.0;
         const drawW = Math.round(sp.width * sc), drawH = Math.round(sp.height * sc);
         const flyOff = h.def.flying ? -9 + Math.round(Math.sin(state.tick * 6) * 2) : -5;
 
         const auraCol = h.tier === 3 ? (h.id === 'godzilla' ? '#f97316' : '#fde047') : (h.tier === 2 && h.id === 'godzilla' ? '#f472b6' : h.def.color);
-        const auraFill = h.tier === 3 ? 'rgba(249,115,22,0.22)' : 'rgba(56,189,248,0.16)';
-        drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42 + (h.tier === 3 ? Math.sin(state.tick * 8) * 2 : 0)), auraFill, auraCol);
+        drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42 + (h.tier === 3 ? Math.sin(state.tick * 8) * 2 : 0)), h.tier === 3 ? 'rgba(249,115,22,0.18)' : 'rgba(56,189,248,0.12)', auraCol, false);
         if (h.furyTimer > 0) drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.54), 'rgba(253,224,71,0.14)', '#fde047');
-        if (state.heroMoveMode) drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.56), null, '#fde047');
+        if (state.heroMoveMode) drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.56), null, '#fde047', true);
 
         ctx.fillStyle = 'rgba(0,0,0,0.52)';
         ctx.fillRect(Math.round(h.x - drawW * 0.34), Math.round(h.y + 5), Math.round(drawW * 0.68), 6);
 
         const hx = Math.round(h.x - drawW / 2), hy = Math.round(h.y - drawH / 2 + flyOff);
         ctx.drawImage(sp, hx, hy, drawW, drawH);
-        if (h.hitFlash > 0) { ctx.fillStyle = 'rgba(239,68,68,0.42)'; ctx.fillRect(hx + 2, hy + 2, drawW - 4, drawH - 4); }
+        if (h.hitFlash > 0) {
+          const fsp = (h.facing === 'right' ? tierPair.flashRight : tierPair.flashLeft)[frameIdx];
+          if (fsp) { ctx.save(); ctx.globalAlpha = 0.65; ctx.drawImage(fsp, hx, hy, drawW, drawH); ctx.restore(); }
+        }
         if (h.tier >= 2 && Math.random() < (h.tier === 3 ? 0.55 : 0.28)) {
           ctx.fillStyle = auraCol;
           ctx.fillRect(Math.round(h.x + (Math.random() - 0.5) * drawW * 0.8), Math.round(hy + Math.random() * drawH * 0.7), 2, 2);
         }
-
-        const barW = 32, bx = Math.round(h.x - barW / 2), by = Math.max(2, hy - 7);
-        ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, barW + 2, 5);
-        const hRatio = Math.max(0, h.hp / h.maxHp);
-        ctx.fillStyle = hRatio > 0.45 ? '#38bdf8' : (hRatio > 0.2 ? '#fde047' : '#ef4444');
-        ctx.fillRect(bx, by, Math.ceil(barW * hRatio), 3);
-        ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
-        ctx.fillStyle = '#090b12'; ctx.fillText(`Nv.${h.level}`, Math.round(h.x) + 1, by - 2);
-        ctx.fillStyle = h.tier === 3 ? '#fde047' : '#ffffff'; ctx.fillText(`Nv.${h.level}`, Math.round(h.x), by - 3);
+        heroBarPos = { hy };
       }
     }
 
-    // Enemies & Colossal Bosses (+ Nightmare Shield / Enrage / Volatile visual auras!)
+    // Enemies & Colossal Bosses (Crisp Silhouette Hit-Flash + Boss Auras!)
     const sorted = state.enemies.slice().sort((a, b) => (a.flying - b.flying) || (a.boss - b.boss) || (a.y - b.y));
     const walkFrame = Math.floor(state.tick * 6) % 2;
+    const enemyDrawMeta = [];
     for (const e of sorted) {
-      const sp = MKD.SPRITES[e.type][e.facing][(e.freezeTimer > 0 || e.stunTimer > 0) ? 0 : walkFrame];
+      const eSpriteSet = MKD.SPRITES[e.type];
+      const fIdx = (e.freezeTimer > 0 || e.stunTimer > 0) ? 0 : walkFrame;
+      const sp = eSpriteSet[e.facing][fIdx];
       const sc = e.scale || 1, drawW = Math.round(sp.width * sc), drawH = Math.round(sp.height * sc);
       const flyOff = e.flying ? (e.boss ? -11 : -7) + Math.round(Math.sin(state.tick * 7 + e.dist * 0.1) * 2) : (e.boss ? -6 : 0);
 
       if (e.boss) {
         const auraR = Math.round(drawW * 0.45 + Math.sin(state.tick * 6) * 3);
-        if (e.type === 'ghidorah') drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(245,158,11,0.14)', 'rgba(253,224,71,0.55)');
-        else if (e.type === 'destoroyah') drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(219,39,119,0.18)', 'rgba(244,63,94,0.65)');
-        else if (e.type === 'mechagodzilla') drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(239,68,68,0.12)', 'rgba(239,68,68,0.45)');
-        else if (e.type === 'gigan') drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(20,184,166,0.14)', 'rgba(244,63,94,0.5)');
+        if (e.type === 'ghidorah') drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(245,158,11,0.12)', 'rgba(253,224,71,0.6)');
+        else if (e.type === 'destoroyah') drawPixelCircle(e.x, e.y + 4, auraR, 'rgba(219,39,119,0.16)', 'rgba(244,63,94,0.7)');
+        else if (e.type === 'mechagodzilla') drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(239,68,68,0.12)', 'rgba(239,68,68,0.55)');
+        else if (e.type === 'gigan') drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(20,184,166,0.14)', 'rgba(244,63,94,0.55)');
       }
 
-      if (e.nmEnraged) drawPixelCircle(e.x, e.y + 2, Math.round(drawW * 0.52), 'rgba(239,68,68,0.22)', '#ef4444');
+      if (e.nmEnraged) drawPixelCircle(e.x, e.y + 2, Math.round(drawW * 0.52), 'rgba(239,68,68,0.18)', '#ef4444');
       if (e.nmShield > 0) drawPixelCircle(e.x, e.y + flyOff * 0.3, Math.round(drawW * 0.56), 'rgba(168,85,247,0.16)', '#c084fc');
 
-      ctx.fillStyle = e.boss ? 'rgba(0,0,0,0.56)' : 'rgba(0,0,0,0.42)';
+      ctx.fillStyle = e.boss ? 'rgba(0,0,0,0.56)' : 'rgba(0,0,0,0.44)';
       const shW = Math.round(drawW * 0.68); ctx.fillRect(Math.round(e.x - shW / 2), Math.round(e.y + 5), shW, e.boss ? 7 : 4);
       const dx = Math.round(e.x - drawW / 2), dy = Math.round(e.y - drawH / 2 + flyOff);
       ctx.drawImage(sp, dx, dy, drawW, drawH);
 
       if (e.nmVolatile && blink) { ctx.fillStyle = '#84cc16'; ctx.fillRect(Math.round(e.x - 1), Math.round(e.y + flyOff - 2), 3, 3); }
-      if (e.freezeTimer > 0) { ctx.fillStyle = 'rgba(186,230,253,0.52)'; ctx.fillRect(dx, dy, drawW, drawH); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(dx + 0.5, dy + 0.5, drawW - 1, drawH - 1); }
-      else if (e.slowTimer > 0) { ctx.fillStyle = 'rgba(125,211,252,0.36)'; ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4); }
+      if (e.freezeTimer > 0) { ctx.fillStyle = 'rgba(186,230,253,0.48)'; ctx.fillRect(dx, dy, drawW, drawH); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(dx + 0.5, dy + 0.5, drawW - 1, drawH - 1); }
+      else if (e.slowTimer > 0) { ctx.fillStyle = 'rgba(125,211,252,0.28)'; ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4); }
       if (e.vulnTimer > 0) { ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1; ctx.strokeRect(dx + 1.5, dy + 1.5, drawW - 3, drawH - 3); }
       if (e.stunTimer > 0) { ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(e.x - 5), dy - 2, 10, 2); }
-      if (e.hitFlash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.48)'; ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4); }
+      if (e.hitFlash > 0) {
+        const fsp = (e.facing === 'right' ? eSpriteSet.flashRight : eSpriteSet.flashLeft)[fIdx];
+        if (fsp) { ctx.save(); ctx.globalAlpha = 0.72; ctx.drawImage(fsp, dx, dy, drawW, drawH); ctx.restore(); }
+      }
 
       if (e.type === 'ghidorah' && Math.random() < 0.55) { ctx.fillStyle = Math.random() > 0.35 ? '#fde047' : '#a855f7'; const lx = Math.round(e.x + (Math.random() - 0.5) * drawW), ly = Math.round(e.y - 10 + (Math.random() - 0.5) * drawH * 0.7); ctx.fillRect(lx, ly, 2, 7); ctx.fillRect(lx + 2, ly + 4, 3, 2); }
       else if (e.type === 'destoroyah' && Math.random() < 0.5) { ctx.fillStyle = Math.random() > 0.4 ? '#f472b6' : '#fde047'; ctx.fillRect(Math.round(e.x + (Math.random() - 0.5) * drawW * 0.8), Math.round(dy + Math.random() * drawH), 2, 2); }
       else if (e.type === 'gigan' && Math.random() < 0.45) { ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(e.x + (e.facing === 'right' ? 4 : -6)), Math.round(e.y - 2 + (Math.random() - 0.5) * 6), 2, 2); }
 
-      const barW = e.boss ? Math.max(36, Math.round(drawW * 0.78)) : 14, barH = e.boss ? 4 : 2;
-      const bx = Math.round(e.x - barW / 2), by = Math.max(4, dy - (e.boss ? 7 : 4));
-      ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
-      const ratio = Math.max(0, e.hp / e.maxHp);
-      ctx.fillStyle = e.nmEnraged ? '#ef4444' : (e.boss ? (e.type === 'destoroyah' ? '#f43f5e' : (e.type === 'gigan' ? '#14b8a6' : '#f59e0b')) : (ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#eab308' : '#ef4444')));
-      ctx.fillRect(bx, by, Math.ceil(barW * ratio), barH);
-      // Nightmare Phase Shield bar right above HP bar!
-      if (e.nmShield > 0 && e.nmMaxShield > 0) {
-        const sRatio = Math.max(0, e.nmShield / e.nmMaxShield);
-        ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 4, barW + 2, 3);
-        ctx.fillStyle = '#c084fc'; ctx.fillRect(bx, by - 3, Math.ceil(barW * sRatio), 2);
-      }
+      enemyDrawMeta.push({ e, drawW, dy });
     }
 
-    // Beams, Projectiles, Argo, Particles
-    for (const b of state.beams) {
-      const alpha = Math.max(0, b.life / b.maxLife); ctx.save(); ctx.globalAlpha = alpha;
-      if (b.kind === 'atomic') { ctx.strokeStyle = b.color; ctx.lineWidth = b.width + 3; ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, b.width - 3); ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke(); }
-      else if (b.kind === 'line') { ctx.strokeStyle = b.color; ctx.lineWidth = b.width; ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke(); }
-      else if (b.kind === 'nova') drawPixelCircle(b.x, b.y, b.r * (1.2 - alpha * 0.6), null, b.color);
-      ctx.restore();
-    }
-
-    for (const p of state.projectiles) {
-      const px = Math.round(p.x), py = Math.round(p.y), sz = (p.kind === 'orca_heavy' || p.kind === 'sam_heavy') ? 7 : 4;
-      ctx.fillStyle = '#090b12'; ctx.fillRect(px - Math.floor(sz / 2) - 1, py - Math.floor(sz / 2) - 1, sz + 2, sz + 2);
-      ctx.fillStyle = p.color; ctx.fillRect(px - Math.floor(sz / 2), py - Math.floor(sz / 2), sz, sz);
-      if (p.kind === 'orca_heavy') { ctx.fillStyle = '#ffffff'; ctx.fillRect(px - 1, py - 1, 3, 3); }
-    }
-
-    if (state.argoPlane && MKD.SPRITES.argo) { const p = state.argoPlane; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(p.x - 10), Math.round(p.y + 16), 24, 6); ctx.drawImage(MKD.SPRITES.argo, Math.round(p.x - 13), Math.round(p.y - 7)); }
-    for (const pt of state.particles) { ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size); }
-
-    // ==================== ATMOSPHERIC WEATHER & NIGHTMARE CATACLYSMS ====================
+    // ==================== LAYER 3: WEATHER & NIGHTMARE LIGHTING (BELOW VFX & HP BARS!) ====================
     if (!isNm) {
       if (state.mapDef.id === 'tokyo' || state.mapDef.id === 'sf_bridge') {
         ctx.fillStyle = 'rgba(148,163,184,0.16)';
@@ -1976,24 +2195,19 @@
         for (let i = 0; i < 26; i++) ctx.fillRect(((i * 67 + Math.floor(state.tick * 42)) % MKD.W), ((i * 43 + Math.floor(state.tick * 58)) % MKD.H), 2, 2);
       }
     } else if (nm) {
-      // NIGHTMARE ATMOSPHERE & URGENCY LIGHTING!
       const w = nm.weather;
       const hz = state.hazards;
 
       if (w === 'storm') {
-        // Torrential slanted rain + splashes!
-        ctx.strokeStyle = 'rgba(186,230,253,0.42)'; ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(186,230,253,0.40)'; ctx.lineWidth = 1;
         ctx.beginPath();
-        for (let i = 0; i < 72; i++) {
+        for (let i = 0; i < 64; i++) {
           const rx = (i * 53 + Math.floor(state.tick * 240)) % MKD.W;
           const ry = (i * 37 + Math.floor(state.tick * 360)) % MKD.H;
           ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 10);
         }
         ctx.stroke();
-        ctx.fillStyle = 'rgba(224,242,254,0.35)';
-        for (let i = 0; i < 14; i++) ctx.fillRect((i * 89 + Math.floor(state.tick * 95)) % MKD.W, (i * 61 + Math.floor(state.tick * 40)) % MKD.H, 3, 1);
       } else if (w === 'meteors') {
-        // Flying hot embers + meteor warning reticles + falling fireballs!
         for (let i = 0; i < 24; i++) {
           const ex = (i * 47 + Math.floor(state.tick * 68)) % MKD.W;
           const ey = (MKD.H - ((i * 31 + Math.floor(state.tick * 44)) % MKD.H));
@@ -2006,15 +2220,12 @@
             drawPixelCircle(m.tx, m.ty, Math.max(4, pr), 'rgba(239,68,68,0.22)', '#ef4444');
             ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(m.tx - 1), Math.round(m.ty - 1), 3, 3);
           } else {
-            ctx.strokeStyle = '#f97316'; ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(m.cx, m.cy); ctx.lineTo(m.cx - 22, m.cy - 22); ctx.stroke();
-            ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
-            ctx.beginPath(); ctx.moveTo(m.cx, m.cy); ctx.lineTo(m.cx - 12, m.cy - 12); ctx.stroke();
+            drawPixelLine(m.cx, m.cy, m.cx - 22, m.cy - 22, '#f97316', 4);
+            drawPixelLine(m.cx, m.cy, m.cx - 12, m.cy - 12, '#fef08a', 2);
             ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(m.cx - 3), Math.round(m.cy - 3), 6, 6);
           }
         }
       } else if (w === 'lava') {
-        // Rising volcanic ash + magma embers + active lava geysers!
         for (let i = 0; i < 32; i++) {
           const vx = (i * 41 + Math.round(Math.sin(state.tick * 1.6 + i) * 14) + MKD.W) % MKD.W;
           const vy = (MKD.H - ((i * 29 + Math.floor(state.tick * 36)) % MKD.H));
@@ -2027,7 +2238,6 @@
           ctx.fillStyle = '#fef08a'; ctx.fillRect(Math.round(sp.x - 2), Math.round(sp.y - hG + 2), 4, Math.max(2, hG - 4));
         }
       } else if (w === 'plasma_blackout') {
-        // Neon acid rain + flickering alarm bars
         ctx.strokeStyle = 'rgba(244,63,94,0.36)'; ctx.lineWidth = 1;
         ctx.beginPath();
         for (let i = 0; i < 48; i++) {
@@ -2037,7 +2247,6 @@
         }
         ctx.stroke();
       } else if (w === 'gravity_rift') {
-        // Inverted gravity floating debris & antimatter shards rising fast!
         for (let i = 0; i < 34; i++) {
           const gx = (i * 37 + Math.round(Math.sin(state.tick * 2 + i) * 10) + MKD.W) % MKD.W;
           const gy = (MKD.H - ((i * 23 + Math.floor(state.tick * 58)) % MKD.H));
@@ -2045,89 +2254,254 @@
           ctx.fillRect(gx, gy, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
         }
       } else if (w === 'blizzard_abyss') {
-        // Crimson-emerald blood aurora waving across the top sky + howling horizontal blizzard!
         for (let x = 0; x < MKD.W; x += 8) {
           const ah = 14 + Math.round(Math.sin(state.tick * 2.4 + x * 0.04) * 8);
           ctx.fillStyle = ((x / 8) % 2 === 0) ? 'rgba(239,68,68,0.16)' : 'rgba(16,185,129,0.15)';
           ctx.fillRect(x, 0, 8, ah);
         }
         ctx.fillStyle = 'rgba(241,245,249,0.58)';
-        for (let i = 0; i < 75; i++) {
+        for (let i = 0; i < 70; i++) {
           const sx = (i * 47 + Math.floor(state.tick * 290)) % MKD.W;
           const sy = (i * 29 + Math.floor(state.tick * 95)) % MKD.H;
           ctx.fillRect(sx, sy, 4, 1);
         }
       }
 
-      // Draw forked lightning / plasma arcs!
       for (const lb of hz.lightnings) {
         const a = Math.max(0, lb.life / lb.maxLife);
         ctx.save(); ctx.globalAlpha = a;
-        ctx.strokeStyle = lb.color; ctx.lineWidth = 3;
-        ctx.beginPath();
-        lb.pts.forEach((pt, idx) => { if (idx === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y); });
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
-        ctx.stroke();
+        for (let i = 1; i < lb.pts.length; i++) {
+          drawPixelLine(lb.pts[i - 1].x, lb.pts[i - 1].y, lb.pts[i].x, lb.pts[i].y, lb.color, 3);
+          drawPixelLine(lb.pts[i - 1].x, lb.pts[i - 1].y, lb.pts[i].x, lb.pts[i].y, '#ffffff', 1);
+        }
         ctx.restore();
       }
 
-      // Dramatic Nightmare Color Tint + Pulsing Crimson Urgency Vignette!
-      ctx.fillStyle = nm.tint || 'rgba(127,29,29,0.20)';
+      // Atmospheric Nightmare Tint + Pulsing Edge Frame (kept BELOW lasers, projectiles, and HP bars!)
+      ctx.fillStyle = nm.tint || 'rgba(127,29,29,0.16)';
       ctx.fillRect(0, 0, MKD.W, MKD.H);
-
       const bossAlive = state.enemies.some((e) => e.boss && !e.dead);
       const lowLives = state.lives <= state.maxLives * 0.5;
       const urgency = (bossAlive || lowLives ? 0.22 : 0.12) + 0.08 * Math.abs(Math.sin(state.tick * (bossAlive ? 5.5 : 3.0)));
-      const vig = ctx.createRadialGradient(MKD.W / 2, MKD.H / 2, MKD.H * 0.35, MKD.W / 2, MKD.H / 2, MKD.W * 0.62);
+      const vig = ctx.createRadialGradient(MKD.W / 2, MKD.H / 2, MKD.H * 0.38, MKD.W / 2, MKD.H / 2, MKD.W * 0.64);
       vig.addColorStop(0, 'rgba(0,0,0,0)');
-      vig.addColorStop(1, `rgba(185, 28, 28, ${(urgency + 0.22).toFixed(2)})`);
+      vig.addColorStop(1, `rgba(185, 28, 28, ${(urgency + 0.18).toFixed(2)})`);
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, MKD.W, MKD.H);
 
       if (hz.lightningFlash > 0) {
-        ctx.fillStyle = `rgba(224,242,254,${(hz.lightningFlash * 0.35).toFixed(2)})`;
+        ctx.fillStyle = `rgba(224,242,254,${(hz.lightningFlash * 0.28).toFixed(2)})`;
         ctx.fillRect(0, 0, MKD.W, MKD.H);
       }
     }
 
-    ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
-    for (const fl of state.floats) { ctx.fillStyle = '#090b12'; ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1); ctx.fillStyle = fl.color; ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y)); }
+    // ==================== LAYER 4: HIGH-CONTRAST COMBAT VFX & CRISP HP BARS ====================
+    // Beams (Electric Zigzag, Atomic Breath, Railgun Shock-Lance, Bresenham Novas!)
+    for (const b of state.beams) {
+      const alpha = Math.max(0, b.life / b.maxLife);
+      ctx.save(); ctx.globalAlpha = alpha;
+      if (b.kind === 'electric') {
+        drawElectricBeam(b.x1, b.y1, b.x2, b.y2, b.color, b.width || 2);
+      } else if (b.kind === 'atomic') {
+        drawPixelLine(b.x1, b.y1, b.x2, b.y2, b.color, (b.width || 8) + 2);
+        drawPixelLine(b.x1, b.y1, b.x2, b.y2, '#ffffff', Math.max(2, (b.width || 8) - 4));
+      } else if (b.kind === 'rail') {
+        drawPixelLine(b.x1, b.y1, b.x2, b.y2, b.color, (b.width || 3) + 1);
+        drawPixelLine(b.x1, b.y1, b.x2, b.y2, '#ffffff', 1);
+        // Perpendicular shock-rings along Railgun lance!
+        const rdx = b.x2 - b.x1, rdy = b.y2 - b.y1, rlen = Math.max(1, Math.hypot(rdx, rdy));
+        const rnx = -rdy / rlen, rny = rdx / rlen;
+        for (let t = 0.2; t <= 0.8; t += 0.25) {
+          const sx = b.x1 + rdx * t, sy = b.y1 + rdy * t;
+          drawPixelLine(sx - rnx * 4, sy - rny * 4, sx + rnx * 4, sy + rny * 4, '#ffffff', 1);
+        }
+      } else if (b.kind === 'line') {
+        drawPixelLine(b.x1, b.y1, b.x2, b.y2, b.color, b.width || 2);
+      } else if (b.kind === 'nova') {
+        drawPixelCircle(b.x, b.y, b.r * (1.2 - alpha * 0.6), null, b.color);
+      }
+      ctx.restore();
+    }
 
-    if (state.argoMode) { ctx.fillStyle = 'rgba(14,165,233,0.12)'; ctx.fillRect(0, 0, MKD.W, MKD.H); ctx.font = 'bold 10px monospace'; ctx.fillStyle = '#38bdf8'; ctx.fillText('TOQUE NO MAPA PARA CHAMAR O USS ARGO', MKD.W / 2, 18); }
-    else if (state.heroMoveMode && state.hero) { ctx.fillStyle = 'rgba(253,224,71,0.08)'; ctx.fillRect(0, 0, MKD.W, MKD.H); ctx.font = 'bold 10px monospace'; ctx.fillStyle = '#fde047'; ctx.fillText(`TOQUE NO MAPA PARA MOVER ${state.hero.def.name.toUpperCase()}`, MKD.W / 2, 18); }
+    // Shaped Pixel-Art Projectiles (Parabolic ORCA + shadow, SAM missiles, Cryo crystals, Mothra orbs!)
+    for (const p of state.projectiles) {
+      const gx = Math.round(p.x), gy = Math.round(p.y);
+      if (p.kind === 'orca' || p.kind === 'orca_heavy') {
+        const rem = Math.hypot(p.tx - p.x, p.ty - p.y);
+        const prog = Math.max(0, Math.min(1, 1 - rem / Math.max(1, p.totalDist || 40)));
+        const lift = Math.round(Math.sin(prog * Math.PI) * (p.arcH || 18));
+        // Ground shadow under arcing shell!
+        ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(gx - 2, gy + 2, 5, 2);
+        const py = gy - lift;
+        const sz = p.kind === 'orca_heavy' ? 7 : 5;
+        ctx.fillStyle = '#070a12'; ctx.fillRect(gx - Math.floor(sz / 2) - 1, py - Math.floor(sz / 2) - 1, sz + 2, sz + 2);
+        ctx.fillStyle = p.color; ctx.fillRect(gx - Math.floor(sz / 2), py - Math.floor(sz / 2), sz, sz);
+        ctx.fillStyle = '#fef08a'; ctx.fillRect(gx - 1, py - 1, 2, 2);
+      } else if (p.kind === 'sam' || p.kind === 'sam_heavy') {
+        const ang = p.ang || 0;
+        const tx = Math.round(gx - Math.cos(ang) * 4), ty = Math.round(gy - Math.sin(ang) * 4);
+        drawPixelLine(tx, ty, gx, gy, '#070a12', 4);
+        drawPixelLine(tx, ty, gx, gy, '#e2e8f0', 2);
+        ctx.fillStyle = p.kind === 'sam_heavy' ? '#38bdf8' : '#ef4444'; ctx.fillRect(gx - 1, gy - 1, 3, 3);
+        ctx.fillStyle = '#fde047'; ctx.fillRect(tx - 1, ty - 1, 2, 2);
+      } else if (p.kind === 'cryo') {
+        ctx.fillStyle = '#070a12'; ctx.fillRect(gx - 3, gy - 3, 7, 7);
+        ctx.fillStyle = p.color; ctx.fillRect(gx - 2, gy - 2, 5, 5);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 1, gy - 1, 2, 2);
+      } else {
+        // Mothra radiant solar bolt
+        ctx.fillStyle = '#070a12'; ctx.fillRect(gx - 3, gy - 3, 7, 7);
+        ctx.fillStyle = p.color; ctx.fillRect(gx - 2, gy - 2, 5, 5);
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 1, gy - 3, 3, 7); ctx.fillRect(gx - 3, gy - 1, 7, 3);
+      }
+    }
+
+    if (state.argoPlane && MKD.SPRITES.argo) { const p = state.argoPlane; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(p.x - 10), Math.round(p.y + 16), 24, 6); ctx.drawImage(MKD.SPRITES.argo, Math.round(p.x - 13), Math.round(p.y - 7)); }
+    for (const pt of state.particles) { ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size); }
+
+    // CRISP TOWER HP BARS & RUIN FIX TAGS (ALWAYS ABOVE NIGHTMARE TINT!)
+    for (const t of state.towers) {
+      if (t.destroyed) {
+        if (blink) {
+          ctx.fillStyle = '#070a12'; ctx.fillRect(t.x - 8, t.y - 12, 16, 8);
+          ctx.fillStyle = '#f97316'; ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
+          ctx.fillText('FIX', Math.round(t.x), Math.round(t.y - 6));
+        }
+      } else if (t.hp < t.maxHp) {
+        const bw = 18, bx = Math.round(t.x - bw / 2), by = t.r * T + 20;
+        ctx.fillStyle = '#070a12'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+        const hr = Math.max(0, t.hp / t.maxHp);
+        ctx.fillStyle = hr > 0.5 ? '#22c55e' : (hr > 0.25 ? '#eab308' : '#ef4444');
+        ctx.fillRect(bx, by, Math.ceil(bw * hr), 2);
+      }
+    }
+
+    // CRISP HERO HP BAR & LEVEL LABEL (ABOVE NIGHTMARE TINT!)
+    if (h) {
+      if (!h.alive) {
+        ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
+        ctx.fillText(`${Math.ceil(h.respawnTimer)}s`, Math.round(h.rallyX), Math.round(h.rallyY) + 3);
+      } else if (heroBarPos) {
+        const barW = 32, bx = Math.round(h.x - barW / 2), by = Math.max(4, heroBarPos.hy - 7);
+        ctx.fillStyle = '#070a12'; ctx.fillRect(bx - 1, by - 1, barW + 2, 5);
+        const hRatio = Math.max(0, h.hp / h.maxHp);
+        ctx.fillStyle = hRatio > 0.45 ? '#38bdf8' : (hRatio > 0.2 ? '#fde047' : '#ef4444');
+        ctx.fillRect(bx, by, Math.ceil(barW * hRatio), 3);
+        ctx.font = 'bold 7px monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#070a12'; ctx.fillText(`Nv.${h.level}`, Math.round(h.x) + 1, by - 2);
+        ctx.fillStyle = h.tier === 3 ? '#fde047' : '#ffffff'; ctx.fillText(`Nv.${h.level}`, Math.round(h.x), by - 3);
+      }
+    }
+
+    // CRISP ENEMY & SEGMENTED BOSS HP/SHIELD BARS (ABOVE NIGHTMARE TINT!)
+    for (const { e, drawW, dy } of enemyDrawMeta) {
+      const barW = e.boss ? Math.max(38, Math.round(drawW * 0.8)) : 16, barH = e.boss ? 4 : 3;
+      const bx = Math.round(e.x - barW / 2), by = Math.max(5, dy - (e.boss ? 7 : 5));
+      ctx.fillStyle = '#070a12'; ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
+      const ratio = Math.max(0, e.hp / e.maxHp);
+      ctx.fillStyle = e.nmEnraged ? '#ef4444' : (e.boss ? (e.type === 'destoroyah' ? '#f43f5e' : (e.type === 'gigan' ? '#14b8a6' : '#f59e0b')) : (ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#eab308' : '#ef4444')));
+      ctx.fillRect(bx, by, Math.ceil(barW * ratio), barH);
+      if (e.boss) {
+        // Boss HP tick segments
+        ctx.fillStyle = 'rgba(7,10,18,0.65)';
+        for (let sx = 6; sx < barW; sx += 6) ctx.fillRect(bx + sx, by, 1, barH);
+      }
+      if (e.nmShield > 0 && e.nmMaxShield > 0) {
+        const sRatio = Math.max(0, e.nmShield / e.nmMaxShield);
+        ctx.fillStyle = '#070a12'; ctx.fillRect(bx - 1, by - 4, barW + 2, 3);
+        ctx.fillStyle = '#c084fc'; ctx.fillRect(bx, by - 3, Math.ceil(barW * sRatio), 2);
+      }
+    }
+
+    // FLOATING COMBAT TEXT, MODE PROMPTS & BANNERS
+    ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
+    for (const fl of state.floats) { ctx.fillStyle = '#070a12'; ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1); ctx.fillStyle = fl.color; ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y)); }
+
+    if (state.argoMode) {
+      ctx.fillStyle = 'rgba(14,165,233,0.12)'; ctx.fillRect(0, 0, MKD.W, MKD.H);
+      ctx.fillStyle = 'rgba(7,10,18,0.84)'; ctx.fillRect(92, 6, MKD.W - 184, 16);
+      ctx.font = 'bold 9px monospace'; ctx.fillStyle = '#38bdf8'; ctx.fillText('TOQUE NO MAPA PARA CHAMAR O USS ARGO', MKD.W / 2, 17);
+    } else if (state.heroMoveMode && state.hero) {
+      ctx.fillStyle = 'rgba(253,224,71,0.08)'; ctx.fillRect(0, 0, MKD.W, MKD.H);
+      ctx.fillStyle = 'rgba(7,10,18,0.84)'; ctx.fillRect(92, 6, MKD.W - 184, 16);
+      ctx.font = 'bold 9px monospace'; ctx.fillStyle = '#fde047'; ctx.fillText(`TOQUE NO MAPA PARA MOVER ${state.hero.def.name.toUpperCase()}`, MKD.W / 2, 17);
+    }
 
     if (state.bannerTimer > 0) {
       ctx.save(); ctx.globalAlpha = Math.min(1, state.bannerTimer * 1.5);
-      ctx.fillStyle = isNm ? 'rgba(30,6,10,0.92)' : 'rgba(9,11,18,0.86)'; ctx.fillRect(36, 8, MKD.W - 72, 32);
-      ctx.strokeStyle = isNm ? '#ef4444' : '#38bdf8'; ctx.lineWidth = 1; ctx.strokeRect(36.5, 8.5, MKD.W - 73, 31);
-      ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = isNm ? '#fca5a5' : '#fde047'; ctx.fillText(state.bannerText, MKD.W / 2, 22);
-      ctx.font = '8px monospace'; ctx.fillStyle = '#e2e8f0'; ctx.fillText(state.bannerSub, MKD.W / 2, 34); ctx.restore();
+      ctx.fillStyle = isNm ? 'rgba(30,6,10,0.92)' : 'rgba(7,11,20,0.90)'; ctx.fillRect(46, 6, MKD.W - 92, 28);
+      ctx.strokeStyle = isNm ? '#ef4444' : '#38bdf8'; ctx.lineWidth = 1; ctx.strokeRect(46.5, 6.5, MKD.W - 93, 27);
+      ctx.font = 'bold 9.5px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = isNm ? '#fca5a5' : '#fde047'; ctx.fillText(state.bannerText, MKD.W / 2, 18);
+      ctx.font = '7.5px monospace'; ctx.fillStyle = '#e2e8f0'; ctx.fillText(state.bannerSub, MKD.W / 2, 29); ctx.restore();
     }
-    if (state.empFlash > 0) { ctx.fillStyle = `rgba(239,68,68,${state.empFlash * 0.25})`; ctx.fillRect(0, 0, MKD.W, MKD.H); }
+    if (state.empFlash > 0) { ctx.fillStyle = `rgba(239,68,68,${state.empFlash * 0.22})`; ctx.fillRect(0, 0, MKD.W, MKD.H); }
     ctx.restore();
   }
 
-  function drawPixelCircle(cx, cy, r, fill, stroke) {
-    ctx.beginPath(); ctx.arc(Math.round(cx), Math.round(cy), Math.round(r), 0, Math.PI * 2);
-    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
-  }
-
-  // ==================== MENU HERO + DUAL SKILL + 6-MAP NIGHTMARE SELECTOR ====================
+  // ==================== 2-COLUMN ANIMATED MENU & 20x20 TOWER DOCK ====================
   function buildTowerBar() {
     const bar = $('tower-bar'); bar.innerHTML = '';
     for (const id of MKD.TOWER_ORDER) {
       const def = MKD.TOWERS[id], btn = document.createElement('button');
       btn.id = `build-${id}`; btn.className = 'tower-btn'; btn.type = 'button';
-      const icon = document.createElement('canvas'); icon.width = 16; icon.height = 16; icon.className = 'tower-icon';
-      const ictx = icon.getContext('2d'); ictx.imageSmoothingEnabled = false; ictx.drawImage(MKD.SPRITES[id][0], 0, 0);
+      const sp = MKD.SPRITES[id][0];
+      const icon = document.createElement('canvas'); icon.width = sp.width; icon.height = sp.height; icon.className = 'tower-icon';
+      const ictx = icon.getContext('2d'); ictx.imageSmoothingEnabled = false; ictx.drawImage(sp, 0, 0);
       const n = document.createElement('span'); n.className = 'tower-name'; n.textContent = def.short;
       const c = document.createElement('span'); c.className = 'tower-cost'; c.textContent = `${def.cost}⚡`;
       btn.appendChild(icon); btn.appendChild(n); btn.appendChild(c);
       btn.addEventListener('click', () => { state.argoMode = false; state.heroMoveMode = false; state.selectedTower = null; state.selectedBuild = id; $('build-tip').textContent = `${def.name}: ${def.desc}`; MKD.Audio.play('place'); updateHUD(); });
       bar.appendChild(btn);
     }
+  }
+
+  function updateMenuPreviewAnim() {
+    const cv = $('hero-preview-canvas');
+    if (!cv || state.screen !== 'menu') return;
+    const h = MKD.HEROES[state.selectedHeroId] || MKD.HEROES.godzilla;
+    const tierPair = MKD.SPRITES[h.spriteKey] && MKD.SPRITES[h.spriteKey][state.menuPreviewTier];
+    if (!tierPair) return;
+    const frameSeq = [0, 1, 0, 2]; // walk1 -> walk2 -> walk1 -> attack/roar!
+    const fIdx = frameSeq[Math.floor(performance.now() / 420) % frameSeq.length];
+    const sp = tierPair.right[fIdx];
+    if (cv.width !== sp.width || cv.height !== sp.height) { cv.width = sp.width; cv.height = sp.height; }
+    const pctx = cv.getContext('2d');
+    pctx.imageSmoothingEnabled = false;
+    pctx.clearRect(0, 0, cv.width, cv.height);
+    pctx.drawImage(sp, 0, 0);
+  }
+
+  function renderHeroShowcase() {
+    const h = MKD.HEROES[state.selectedHeroId] || MKD.HEROES.godzilla;
+    const titleEl = $('hero-show-title'), subEl = $('hero-show-sub'), statsEl = $('hero-show-stats');
+    if (titleEl) { titleEl.textContent = `${h.name} — ${h.title}`; titleEl.style.color = h.color; }
+    if (subEl) subEl.textContent = h.tierNames[state.menuPreviewTier] || h.code;
+    if (statsEl) {
+      const lvls = [1, 3, 6, 10];
+      const lv = lvls[state.menuPreviewTier] || 1;
+      const hp = Math.round(h.hp * Math.pow(1.13, lv - 1));
+      const atk = Math.round(h.dmg * Math.pow(1.14, lv - 1));
+      statsEl.innerHTML = `<span>HP ${hp}</span><span>ATK ${atk}</span><span>VEL ${h.speed}</span><span>CD ${h.respawnCd}s</span>`;
+    }
+
+    const evoWrap = $('menu-evo-strip');
+    if (evoWrap) {
+      evoWrap.innerHTML = '';
+      const labels = ['Nv.1', 'Nv.3', 'Nv.6', 'Nv.10★'];
+      for (let t = 0; t < 4; t++) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'menu-evo-btn' + (state.menuPreviewTier === t ? ' active' : '') + (t === 3 ? ' ult' : '');
+        const sp = MKD.SPRITES[h.spriteKey][t].right[0];
+        const cv = document.createElement('canvas'); cv.width = sp.width; cv.height = sp.height;
+        const cctx = cv.getContext('2d'); cctx.imageSmoothingEnabled = false; cctx.drawImage(sp, 0, 0);
+        const s = document.createElement('span'); s.textContent = labels[t];
+        b.appendChild(cv); b.appendChild(s);
+        b.addEventListener('click', () => { state.menuPreviewTier = t; MKD.Audio.play('place'); renderHeroShowcase(); });
+        evoWrap.appendChild(b);
+      }
+    }
+    updateMenuPreviewAnim();
   }
 
   function renderHeroSelector() {
@@ -2146,14 +2520,11 @@
       cv.width = sp.width; cv.height = sp.height; cv.className = 'hero-pick-sprite';
       const hctx = cv.getContext('2d'); hctx.imageSmoothingEnabled = false; hctx.drawImage(sp, 0, 0);
 
-      const info = document.createElement('div');
-      info.className = 'hero-pick-info';
-      info.innerHTML = `
-        <div class="hero-pick-name" style="color:${h.color}">${h.name}</div>
-        <div class="hero-pick-role">HP ${h.hp} • ATK ${h.dmg}</div>
-        <div class="hero-pick-skill">Evolui Nv.1 → Nv.10★</div>
-      `;
-      btn.appendChild(cv); btn.appendChild(info);
+      const nm = document.createElement('div');
+      nm.className = 'hero-pick-name';
+      nm.style.color = h.color;
+      nm.textContent = h.name;
+      btn.appendChild(cv); btn.appendChild(nm);
       btn.addEventListener('click', () => {
         state.selectedHeroId = id;
         MKD.Audio.play('place');
@@ -2161,6 +2532,7 @@
       });
       row.appendChild(btn);
     }
+    renderHeroShowcase();
     renderSkillSelector();
   }
 
@@ -2168,7 +2540,7 @@
     const wrap = $('hero-skill-picker');
     if (!wrap) return;
     const h = MKD.HEROES[state.selectedHeroId] || MKD.HEROES.godzilla;
-    $('skill-picker-label').textContent = `2. ESCOLHA A HABILIDADE ESPECIAL DE ${h.name.toUpperCase()} (2 OPÇÕES)`;
+    $('skill-picker-label').textContent = `2. HABILIDADE ESPECIAL — ${h.name.toUpperCase()}`;
     wrap.innerHTML = '';
     for (const key of ['a', 'b']) {
       const sk = h.skills[key];
@@ -2195,10 +2567,15 @@
   function renderMenuCards() {
     const menu = $('menu-overlay');
     if (menu) menu.classList.toggle('nightmare-active', state.nightmareMode);
-    const btnStd = $('btn-mode-normal'), btnNm = $('btn-mode-nightmare'), nmBar = $('nightmare-info-bar');
+    const btnStd = $('btn-mode-normal'), btnNm = $('btn-mode-nightmare'), statusBar = $('mode-status-bar');
     if (btnStd) btnStd.classList.toggle('active', !state.nightmareMode);
     if (btnNm) btnNm.classList.toggle('active', state.nightmareMode);
-    if (nmBar) nmBar.classList.toggle('hidden', !state.nightmareMode);
+    if (statusBar) {
+      statusBar.classList.toggle('nm', state.nightmareMode);
+      statusBar.innerHTML = state.nightmareMode
+        ? '<strong>PROTOCOLO ÔMEGA (NIGHTMARE):</strong> Inimigos <strong>+65% HP</strong>, <strong>5 Mutações</strong> (Fúria, Escudo, Ruptura, Enxame, EMP) e <strong>Cataclismos</strong>! (+20% Energia • +50% Pts)'
+        : '<strong>PROTOCOLO MONARCH:</strong> Escolha um setor abaixo para iniciar. Evolua seu Titã até o Nv.10 e proteja suas torres humanas!';
+    }
 
     const grid = $('map-cards'); grid.innerHTML = '';
     MKD.MAPS.forEach((m, idx) => {
@@ -2216,20 +2593,21 @@
       mctx.drawImage(MKD.renderMapCanvas(m, MKD.buildMapGrid(m), isNm), 0, 0);
 
       const diffClass = m.difficulty === 'titan' ? 'diff-titan' : (m.difficulty === 'hard' ? 'diff-hard' : 'diff-normal');
+      const hzLabel = isNm && m.nightmare ? m.nightmare.badge.replace(/^[^\wÀ-ÿ]+\s*/, '') : '';
       const badgesHtml = `
         <div class="map-badges">
           <span class="mbadge ${diffClass}">${m.diffLabel.toUpperCase()}</span>
           ${paths.length > 1 ? '<span class="mbadge lane-multi">2 ROTAS</span>' : '<span class="mbadge lane-one">1 ROTA</span>'}
-          ${isNm && m.nightmare ? `<span class="mbadge nm-hazard">${m.nightmare.badge}</span>` : ''}
+          ${hzLabel ? `<span class="mbadge nm-hazard">${hzLabel}</span>` : ''}
         </div>
       `;
 
       const meta = document.createElement('div'); meta.className = 'map-meta';
       meta.innerHTML = `
         ${badgesHtml}
-        <div class="map-title">${isNm ? '☠ ' : ''}${m.name} ${cleared ? (isNm ? '☠★' : '★') : ''}</div>
+        <div class="map-title">${m.name} ${cleared ? '★' : ''}</div>
         <div class="map-sub">${isNm && m.nightmare ? m.nightmare.name : m.subtitle}</div>
-        <div class="map-best">${best > 0 ? `Recorde${isNm ? ' Nightmare' : ''}: Onda ${best}/${MKD.WAVES.length}` : (isNm ? '⚠ Desafio Nightmare +65% HP' : 'Novo Setor Monarch')}</div>
+        <div class="map-best">${best > 0 ? `Recorde${isNm ? ' Nightmare' : ''}: Onda ${best}/${MKD.WAVES.length}` : (isNm ? 'Desafio Nightmare +65% HP' : 'Novo Setor Monarch')}</div>
       `;
       card.appendChild(mini); card.appendChild(meta);
       card.addEventListener('click', () => startMap(idx));
@@ -2269,11 +2647,17 @@
     $('btn-mode-nightmare').addEventListener('click', () => { state.nightmareMode = true; MKD.Audio.play('nightmare_alarm'); haptic(45); renderMenuCards(); });
 
     $('btn-wave').addEventListener('click', startNextWave);
+    const repAllBtn = $('btn-repair-all');
+    if (repAllBtn) repAllBtn.addEventListener('click', repairAllTowers);
     $('btn-argo').addEventListener('click', () => { if (state.argoCharge < 100 && !state.argoMode) return; state.argoMode = !state.argoMode; state.heroMoveMode = false; state.selectedTower = null; MKD.Audio.play('place'); updateHUD(); });
     $('btn-hero-move').addEventListener('click', () => { if (!state.hero) return; state.heroMoveMode = !state.heroMoveMode; state.argoMode = false; state.selectedTower = null; if (state.heroMoveMode) $('build-tip').textContent = `Toque em qualquer ponto do mapa para mover ${state.hero.def.name}!`; MKD.Audio.play('place'); updateHUD(); });
     $('btn-hero-skill').addEventListener('click', triggerHeroAbility);
     $('btn-speed').addEventListener('click', () => { state.speed = state.speed === 1 ? 2 : 1; $('btn-speed').textContent = `${state.speed}x`; MKD.Audio.play('place'); });
-    $('btn-mute').addEventListener('click', () => { MKD.Audio.setMuted(!MKD.Audio.isMuted()); $('btn-mute').textContent = MKD.Audio.isMuted() ? '🔇' : '🔊'; });
+    $('btn-mute').addEventListener('click', () => {
+      MKD.Audio.setMuted(!MKD.Audio.isMuted());
+      const useEl = $('mute-ico') && $('mute-ico').querySelector('use');
+      if (useEl) useEl.setAttribute('href', MKD.Audio.isMuted() ? '#ico-muted' : '#ico-sound');
+    });
     $('btn-pause').addEventListener('click', () => { state.paused = !state.paused; $('pause-overlay').classList.toggle('hidden', !state.paused); });
     $('btn-resume').addEventListener('click', () => { state.paused = false; $('pause-overlay').classList.add('hidden'); });
     $('btn-restart').addEventListener('click', () => startMap(state.mapIndex));
