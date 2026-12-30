@@ -1,10 +1,10 @@
-# MONARCH: Kaiju Defense v2.0 (Android — Pixel Art Tower Defense)
+# MONARCH: Kaiju Defense v2.0.1 (Android — Pixel Art Tower Defense)
 
-Jogo Tower Defense em **pixel art** com temática **Godzilla e Monsterverso**, desenvolvido para **Android** (`minSdk 24` / Android 7.0+ até Android 15 / `targetSdk 35`).
+Jogo Tower Defense em **pixel art** com temática **Godzilla e Monsterverso**, desenvolvido para **Android** (`minSdk 21` / Android 5.0+ até Android 15 / `targetSdk 35`).
 
-## Como Instalar o APK no Android
+## Como Instalar o APK no Android / Tablet
 
-O APK compilado e assinado está disponível diretamente em:
+O APK já está compilado, alinhado (`zipalign`) e assinado com os esquemas **v1 + v2 + v3** (`SHA256withRSA`, certificado válido 2024–2051) em:
 
 ```
 dist/monarch-kaiju-defense.apk
@@ -15,10 +15,11 @@ dist/monarch-kaiju-defense.apk
 adb install -r dist/monarch-kaiju-defense.apk
 ```
 
-### Transferência direta para o celular
-1. Baixe `dist/monarch-kaiju-defense.apk` no seu dispositivo Android.
-2. Abra o arquivo pelo gerenciador de arquivos e autorize "Instalar apps desconhecidos".
-3. Toque em **Instalar** e jogue em modo tela cheia paisagem!
+### Instalação direta no tablet / celular
+1. Baixe `dist/monarch-kaiju-defense.apk` no seu tablet Android.
+2. Abra o arquivo pelo gerenciador de arquivos e autorize **"Instalar apps desconhecidos"** para o navegador ou gerenciador de arquivos.
+3. Se o **Google Play Protect** exibir aviso de app fora da Play Store, toque em **"Mais detalhes" → "Instalar assim mesmo"**.
+4. Em tablets **Samsung (One UI 6+)**, se o botão de instalar aparecer bloqueado, desative temporariamente o **Bloqueador Automático** em *Configurações → Segurança e privacidade → Bloqueador automático*.
 
 ## Como Recompilar
 

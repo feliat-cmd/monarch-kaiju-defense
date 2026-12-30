@@ -88,7 +88,7 @@ javac -source 17 -target 17 \
   "$PROJECT_DIR/app/src/main/java/com/monarch/kaijudefense/MainActivity.java"
 
 echo "[4/6] Converting bytecode to DEX with d8..."
-"$BUILD_TOOLS/d8" --min-api 24 --lib "$PLATFORM_JAR" --output "$WORK/dex" $(find "$WORK/classes" -name "*.class")
+"$BUILD_TOOLS/d8" --min-api 21 --lib "$PLATFORM_JAR" --output "$WORK/dex" $(find "$WORK/classes" -name "*.class")
 
 echo "[5/6] Packaging & zipaligning APK..."
 python3 - "$WORK/unsigned.apk" "$WORK/dex/classes.dex" <<'PY'
@@ -100,29 +100,38 @@ PY
 
 "$BUILD_TOOLS/zipalign" -f -p 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
 
-echo "[6/6] Signing APK with debug keystore..."
-KEYSTORE="$PROJECT_DIR/build/debug.keystore"
+echo "[6/6] Signing APK (v1 + v2 + v3, SHA256withRSA, valid 2024-2051)..."
+KEYSTORE="$PROJECT_DIR/build/monarch-release.jks"
 if [ ! -f "$KEYSTORE" ]; then
   keytool -genkeypair -v \
     -keystore "$KEYSTORE" \
-    -storepass android \
-    -alias monarchdebug \
-    -keypass android \
+    -storetype PKCS12 \
+    -storepass monarch2024 \
+    -alias monarchrelease \
+    -keypass monarch2024 \
     -keyalg RSA \
+    -sigalg SHA256withRSA \
     -keysize 2048 \
+    -startdate "2024/01/01 00:00:00" \
     -validity 10000 \
-    -dname "CN=Monarch Kaiju Defense,O=Monarch,C=BR" >/dev/null 2>&1
+    -dname "CN=Monarch Kaiju Defense,OU=Games,O=Monarch Studio,L=Sao Paulo,ST=SP,C=BR" >/dev/null 2>&1
 fi
 
 OUT_APK="$DIST/monarch-kaiju-defense.apk"
+rm -f "$OUT_APK" "$OUT_APK.idsig"
 "$BUILD_TOOLS/apksigner" sign \
   --ks "$KEYSTORE" \
-  --ks-pass pass:android \
-  --key-pass pass:android \
-  --ks-key-alias monarchdebug \
+  --ks-pass pass:monarch2024 \
+  --key-pass pass:monarch2024 \
+  --ks-key-alias monarchrelease \
+  --min-sdk-version 21 \
+  --v1-signing-enabled true \
+  --v2-signing-enabled true \
+  --v3-signing-enabled true \
+  --v4-signing-enabled false \
   --out "$OUT_APK" \
   "$WORK/aligned.apk"
 
-"$BUILD_TOOLS/apksigner" verify --print-certs "$OUT_APK"
+"$BUILD_TOOLS/apksigner" verify --verbose --min-sdk-version 21 --print-certs "$OUT_APK"
 ls -lh "$OUT_APK"
-echo "APK successfully built at: $OUT_APK"
+echo "APK successfully built and signed (v1+v2+v3) at: $OUT_APK"
