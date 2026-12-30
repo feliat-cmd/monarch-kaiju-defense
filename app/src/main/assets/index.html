@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#090b12" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%23090b12'/><rect x='3' y='3' width='4' height='10' fill='%2338bdf8'/><rect x='7' y='4' width='6' height='9' fill='%23334155'/></svg>" />
-  <title>MONARCH: Kaiju Defense v4.0</title>
+  <title>MONARCH: Kaiju Defense v5.0</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #07090f; color: #e2e8f0; font-family: 'Courier New', Courier, monospace; touch-action: manipulation; }
@@ -21,36 +21,65 @@
     button:disabled { opacity: 0.45; cursor: not-allowed; }
     canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
 
-    /* ==================== MAIN MENU (HERO + SKILL PICK + MAP) ==================== */
+    /* ==================== MAIN MENU (HERO + SKILL + MODE + 6 MAPS) ==================== */
     #menu-overlay {
       position: fixed; inset: 0; z-index: 30;
       display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
-      padding: 8px 14px 12px;
-      background: radial-gradient(circle at 50% 12%, #15223d 0%, #090b12 72%);
+      padding: 8px 14px 14px;
+      background: radial-gradient(circle at 50% 10%, #15223d 0%, #090b12 72%);
       overflow-y: auto;
+      transition: background 0.25s ease;
+    }
+    #menu-overlay.nightmare-active {
+      background: radial-gradient(circle at 50% 10%, #450a0a 0%, #140508 55%, #070306 100%);
     }
     .menu-top-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      width: 100%; max-width: 800px; flex-wrap: wrap; margin-bottom: 4px;
+      width: 100%; max-width: 840px; flex-wrap: wrap; margin-bottom: 4px;
     }
     .menu-title-block { text-align: left; }
     .menu-badge {
       display: inline-block; font-size: 9px; color: #38bdf8; border: 1px solid #0ea5e9;
       background: rgba(14,165,233,0.12); padding: 1px 7px; letter-spacing: 1.5px; margin-bottom: 2px;
     }
+    #menu-overlay.nightmare-active .menu-badge {
+      color: #fca5a5; border-color: #ef4444; background: rgba(220,38,38,0.22);
+    }
     .menu-title { font-size: clamp(18px, 3vw, 24px); font-weight: 900; color: #f8fafc; text-shadow: 0 2px 0 #0ea5e9, 0 4px 0 #05070c; letter-spacing: 1.5px; }
+    #menu-overlay.nightmare-active .menu-title { text-shadow: 0 2px 0 #dc2626, 0 4px 0 #05070c; }
     #btn-menu-dossier { padding: 6px 12px; font-size: 11px; background: #172554; border-color: #38bdf8; color: #fde047; }
     #btn-menu-dossier:hover { background: #1e3a8a; }
 
     .menu-section-label {
-      width: 100%; max-width: 800px; font-size: 10px; font-weight: 900;
+      width: 100%; max-width: 840px; font-size: 10px; font-weight: 900;
       color: #fde047; letter-spacing: 0.8px; margin: 4px 0 4px; text-align: left;
       border-bottom: 1px solid #1e293b; padding-bottom: 2px;
     }
+    .menu-sector-header {
+      width: 100%; max-width: 840px; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; flex-wrap: wrap; margin: 5px 0 5px; border-bottom: 1px solid #1e293b; padding-bottom: 4px;
+    }
+    .menu-sector-header .menu-section-label { width: auto; margin: 0; border-bottom: none; padding-bottom: 0; }
+
+    .mode-toggle-group { display: inline-flex; gap: 5px; }
+    .mode-btn { padding: 4px 10px; font-size: 10px; background: #111827; border: 2px solid #334155; color: #94a3b8; }
+    #btn-mode-normal.active { background: #0369a1; border-color: #38bdf8; color: #ffffff; }
+    #btn-mode-nightmare { border-color: #7f1d1d; color: #fca5a5; }
+    #btn-mode-nightmare.active {
+      background: linear-gradient(90deg, #991b1b, #b91c1c); border-color: #fde047; color: #ffffff;
+      box-shadow: 0 0 12px rgba(239,68,68,0.65);
+    }
+
+    #nightmare-info-bar {
+      width: 100%; max-width: 840px; padding: 5px 9px; margin-bottom: 6px;
+      background: rgba(69,10,10,0.82); border: 1px solid #ef4444;
+      font-size: 9.5px; color: #fecaca; text-align: left; line-height: 1.35;
+    }
+    #nightmare-info-bar strong { color: #fde047; }
 
     #hero-select-grid {
       display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-      width: 100%; max-width: 800px; margin-bottom: 4px;
+      width: 100%; max-width: 840px; margin-bottom: 4px;
     }
     @media (max-width: 640px) { #hero-select-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
     .hero-pick {
@@ -70,12 +99,10 @@
     /* Dual Active Skill Selector */
     #hero-skill-picker {
       display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
-      width: 100%; max-width: 800px; margin-bottom: 5px;
+      width: 100%; max-width: 840px; margin-bottom: 4px;
     }
     @media (max-width: 540px) { #hero-skill-picker { grid-template-columns: 1fr; } }
-    .skill-pick {
-      padding: 6px 9px; text-align: left; background: #0f172a; border: 2px solid #334155;
-    }
+    .skill-pick { padding: 6px 9px; text-align: left; background: #0f172a; border: 2px solid #334155; }
     .skill-pick.active {
       border-color: var(--hc, #fde047); background: #182744;
       box-shadow: 0 0 0 1px var(--hc, #fde047), inset 0 0 10px rgba(253,224,71,0.14);
@@ -85,18 +112,34 @@
     .skill-pick-cd { font-size: 9px; color: #38bdf8; border: 1px solid #334155; padding: 0 4px; background: #090b12; }
     .skill-pick-desc { font-size: 9.5px; color: #cbd5e1; font-weight: 400; line-height: 1.25; }
 
-    /* 3 Map Selector Cards */
-    .map-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 800px; }
-    @media (max-width: 600px) { .map-cards { grid-template-columns: 1fr; max-width: 340px; } }
+    /* 6 Map Selector Cards (2 Normal, 2 Hard, 2 Titan) */
+    .map-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; width: 100%; max-width: 840px; }
+    @media (max-width: 680px) { .map-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 440px) { .map-cards { grid-template-columns: 1fr; max-width: 340px; } }
     .map-card { display: flex; flex-direction: column; padding: 6px; text-align: left; background: #111827; border: 2px solid #334155; }
     .map-card:hover, .map-card:focus-visible { border-color: #38bdf8; background: #162238; }
+    .map-card.nm-card { background: #1a0b0e; border-color: #7f1d1d; }
+    .map-card.nm-card:hover, .map-card.nm-card:focus-visible { border-color: #ef4444; background: #2c0f14; box-shadow: 0 0 12px rgba(239,68,68,0.35); }
     .map-thumb { width: 100%; aspect-ratio: 480 / 264; border: 1px solid #1e293b; margin-bottom: 4px; background: #090b12; }
-    .map-title { font-size: 11.5px; color: #fde047; margin-bottom: 1px; }
-    .map-sub { font-size: 9px; color: #cbd5e1; }
-    .map-best { font-size: 9px; color: #38bdf8; margin-top: 2px; }
+    .map-badges { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 3px; }
+    .mbadge { font-size: 8px; font-weight: 900; padding: 1px 4px; border: 1px solid #475569; background: #090b12; }
+    .diff-normal { color: #4ade80; border-color: #16a34a; }
+    .diff-hard { color: #fb923c; border-color: #ea580c; }
+    .diff-titan { color: #f472b6; border-color: #db2777; }
+    .lane-one { color: #94a3b8; border-color: #334155; }
+    .lane-multi { color: #fde047; border-color: #eab308; background: #291c04; }
+    .nm-hazard { color: #fca5a5; border-color: #ef4444; background: #450a0a; }
+    .map-title { font-size: 11px; color: #fde047; margin-bottom: 1px; }
+    .nm-card .map-title { color: #fca5a5; }
+    .map-sub { font-size: 8.5px; color: #cbd5e1; }
+    .map-best { font-size: 8.5px; color: #38bdf8; margin-top: 2px; }
+    .nm-card .map-best { color: #f97316; }
 
-    /* ==================== GAME SHELL ==================== */
+    /* ==================== GAME SHELL (+ NIGHTMARE RED ALERT HUD!) ==================== */
     #game-shell { display: flex; flex-direction: column; width: 100%; height: 100%; background: #07090f; }
+    #game-shell.nightmare-mode .hud-top { background: #1e080c; border-bottom-color: #b91c1c; }
+    #game-shell.nightmare-mode .hud-bottom { background: #18070a; border-top-color: #991b1b; }
+    #game-shell.nightmare-mode #game-canvas { border-color: #dc2626; box-shadow: 0 0 28px rgba(239,68,68,0.38); }
 
     .hud-top {
       display: flex; align-items: center; justify-content: space-between; gap: 5px;
@@ -106,6 +149,11 @@
     .hud-stats { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
     .stat-pill { display: inline-flex; align-items: center; gap: 3px; background: #161d31; border: 1px solid #334155; padding: 2px 6px; font-size: 11px; font-weight: 700; }
     .stat-energy { color: #fde047; } .stat-lives { color: #f87171; } .stat-wave { color: #38bdf8; } .stat-score { color: #a7f3d0; }
+    #hud-nightmare-pill {
+      background: #450a0a; border-color: #ef4444; color: #fde047; font-size: 9.5px;
+      animation: nmPulse 1.3s infinite;
+    }
+    @keyframes nmPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); } 50% { box-shadow: 0 0 8px 1px rgba(239,68,68,0.9); } }
 
     /* Live Evolving Hero HUD Widget (HP + XP + Level Badge!) */
     .hero-hud-group {
@@ -224,23 +272,32 @@
   </style>
 </head>
 <body>
-  <!-- MAIN MENU: 1) HERO PICK -> 2) SKILL PICK -> 3) MAP PICK -->
+  <!-- MAIN MENU: 1) HERO PICK -> 2) SKILL PICK -> 3) MODE & 6-MAP PICK -->
   <div id="menu-overlay">
     <div class="menu-top-row">
       <div class="menu-title-block">
-        <div class="menu-badge">PROJETO MONARCH // EVOLUTION &amp; DESTRUCTION v4.0</div>
+        <div class="menu-badge">PROJETO MONARCH // NIGHTMARE &amp; DUAL-LANE v5.0</div>
         <h1 class="menu-title">KAIJU DEFENSE</h1>
       </div>
       <button id="btn-menu-dossier" type="button">📖 DOSSIÊ MONARCH</button>
     </div>
 
-    <div class="menu-section-label">1. ESCOLHA SEU TITÃ HERÓI (COMEÇA NV.1 E EVOLUI VISUALMENTE ATÉ NV.10 ULTIMATE)</div>
+    <div class="menu-section-label">1. ESCOLHA SEU TITÃ HERÓI (EVOLUI NV.1 → NV.10 ULTIMATE)</div>
     <div id="hero-select-grid"></div>
 
     <div id="skill-picker-label" class="menu-section-label">2. ESCOLHA A HABILIDADE ESPECIAL DO TITÃ</div>
     <div id="hero-skill-picker"></div>
 
-    <div class="menu-section-label">3. ESCOLHA O SETOR (TORRES SOFREM DANO DOS KAIJUS E PODEM SER RECONSTRUÍDAS)</div>
+    <div class="menu-sector-header">
+      <div class="menu-section-label">3. ESCOLHA O MODO E O SETOR (6 MAPAS • 1 OU 2 ROTAS)</div>
+      <div class="mode-toggle-group">
+        <button id="btn-mode-normal" class="mode-btn active" type="button">🛡 PADRÃO</button>
+        <button id="btn-mode-nightmare" class="mode-btn" type="button">☠ NIGHTMARE</button>
+      </div>
+    </div>
+    <div id="nightmare-info-bar" class="hidden">
+      <strong>☠ PROTOCOLO ÔMEGA (NIGHTMARE):</strong> Inimigos com <strong>+65% HP</strong>, <strong>5 Mutações Únicas</strong> (🔥 Fúria Alfa, 🛡️ Escudo Termonuclear, ☢️ Ruptura Radioativa, 🥚 Enxame Parasita, ⚡ EMP Jammer) e <strong>Cataclismos Ambientais</strong> em cada setor! (+20% Energia inicial &amp; +50% Pontos)
+    </div>
     <div id="map-cards" class="map-cards"></div>
   </div>
 
@@ -248,6 +305,7 @@
   <div id="game-shell" class="hidden">
     <div class="hud-top">
       <div class="hud-stats">
+        <span id="hud-nightmare-pill" class="stat-pill hidden">☠ NIGHTMARE</span>
         <span class="stat-pill stat-energy">⚡<span id="hud-energy">195</span></span>
         <span class="stat-pill stat-lives">♥<span id="hud-lives">20</span></span>
         <span class="stat-pill stat-wave">ONDA <span id="hud-wave">1/15</span></span>
@@ -330,17 +388,17 @@
       <div class="modal-actions">
         <button id="btn-endless" class="btn-primary hidden" type="button">∞ CONTINUAR MODO INFINITO</button>
         <button id="btn-retry" class="btn-primary" type="button">↻ JOGAR NOVAMENTE</button>
-        <button id="btn-result-menu" type="button">⌂ TROCAR HERÓI / HABILIDADE</button>
+        <button id="btn-result-menu" type="button">⌂ TROCAR HERÓI / MODO</button>
       </div>
     </div>
   </div>
 
-  <!-- 3-TAB MONARCH DOSSIER MODAL -->
+  <!-- 4-TAB MONARCH DOSSIER MODAL -->
   <div id="dossier-overlay" class="modal-overlay hidden">
     <div class="dossier-shell">
       <div class="dossier-header">
         <div class="dossier-title-group">
-          <h2>📖 DOSSIÊ MONARCH — EVOLUÇÕES, TORRES &amp; KAIJUS</h2>
+          <h2>📖 DOSSIÊ MONARCH — EVOLUÇÕES, TORRES, KAIJUS &amp; NIGHTMARE</h2>
           <div id="dossier-summary">ARQUIVO MONARCH</div>
         </div>
         <button id="btn-close-dossier" class="hud-btn" type="button">✕ FECHAR</button>
@@ -349,6 +407,7 @@
         <button id="tab-heroes" class="dossier-tab active" type="button">TITÃS HERÓIS (4 × 4 FORMAS)</button>
         <button id="tab-towers" class="dossier-tab" type="button">TORRES MONARCH (6)</button>
         <button id="tab-enemies" class="dossier-tab" type="button">AMEAÇAS KAIJU (11)</button>
+        <button id="tab-nightmare" class="dossier-tab" type="button" style="border-color:#991b1b;color:#fca5a5">☠ NIGHTMARE (5 MUTAÇÕES)</button>
       </div>
       <div id="dossier-grid"></div>
     </div>

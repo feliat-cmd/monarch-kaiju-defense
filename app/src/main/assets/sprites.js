@@ -571,6 +571,14 @@
         case 'hurt': osc('sawtooth', 180, 60, 0.22, 0.14); break;
         case 'hero_down': osc('sawtooth', 140, 42, 0.55, 0.15); noise(0.4, 0.12, 380); break;
         case 'hero_up': osc('square', 330, 880, 0.25, 0.1); osc('triangle', 440, 1100, 0.3, 0.08); break;
+        case 'thunder': noise(0.65, 0.16, 360); osc('sawtooth', 92, 34, 0.55, 0.11); break;
+        case 'meteor': noise(0.48, 0.15, 720); osc('sawtooth', 240, 45, 0.42, 0.13); break;
+        case 'shield_break': osc('triangle', 1400, 320, 0.22, 0.11); noise(0.16, 0.09, 2600); break;
+        case 'enrage': osc('sawtooth', 160, 420, 0.24, 0.1); osc('square', 95, 220, 0.22, 0.08); break;
+        case 'lava': noise(0.32, 0.11, 480); osc('sine', 120, 58, 0.3, 0.09); break;
+        case 'nightmare_alarm':
+          [220, 185, 220].forEach((f, i) => setTimeout(() => { if (!muted && audioCtx) { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f, audioCtx.currentTime); o.frequency.exponentialRampToValueAtTime(f * 0.78, audioCtx.currentTime + 0.18); g.gain.setValueAtTime(0.09, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.19); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.19); } }, i * 160));
+          break;
         case 'win':
           [523,659,784,1046].forEach((f,i) => setTimeout(() => { if (!muted && audioCtx) { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.type = 'square'; o.frequency.value = f; g.gain.setValueAtTime(0.08, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.2); o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.2); } }, i * 110));
           break;

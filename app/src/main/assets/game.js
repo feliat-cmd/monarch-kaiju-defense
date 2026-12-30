@@ -71,6 +71,7 @@
     screen: 'menu',
     selectedHeroId: 'godzilla',
     selectedSkillKey: 'a', // 'a' | 'b'
+    nightmareMode: false,
     mapIndex: 0,
     mapDef: null,
     grid: null,
@@ -103,6 +104,8 @@
     tick: 0,
     shake: 0,
     empFlash: 0,
+
+    hazards: { meteors: [], craters: [], lightnings: [], lavaSpouts: [], lightningFlash: 0, eventTimer: 2.4 },
 
     towers: [],
     enemies: [],
@@ -254,13 +257,52 @@
     $('tab-heroes').classList.toggle('active', state.dossierTab === 'heroes');
     $('tab-towers').classList.toggle('active', state.dossierTab === 'towers');
     $('tab-enemies').classList.toggle('active', state.dossierTab === 'enemies');
+    const tabNm = $('tab-nightmare');
+    if (tabNm) tabNm.classList.toggle('active', state.dossierTab === 'nightmare');
 
     const list = $('dossier-grid');
     list.innerHTML = '';
 
     const totalKills = Object.values(state.progress.kills || {}).reduce((a, b) => a + b, 0);
     const seenTypes = Object.keys(state.progress.kills || {}).filter((k) => state.progress.kills[k] > 0).length;
-    $('dossier-summary').textContent = `ARQUIVO MONARCH v4.0 • 4 TITÃS (16 FORMAS) • 6 TORRES (12 RAMOS) • 11 KAIJUS • ABATES: ${totalKills} (${seenTypes}/${MKD.ENEMY_ORDER.length})`;
+    $('dossier-summary').textContent = `ARQUIVO MONARCH v5.0 • 6 SETORES (PADRÃO + NIGHTMARE) • 4 TITÃS • 6 TORRES • 11 KAIJUS • ABATES: ${totalKills} (${seenTypes}/${MKD.ENEMY_ORDER.length})`;
+
+    if (state.dossierTab === 'nightmare') {
+      for (const tr of MKD.NIGHTMARE_TRAITS) {
+        const card = document.createElement('div');
+        card.className = 'dossier-card boss-card';
+        card.innerHTML = `
+          <div class="dossier-body">
+            <div class="dossier-top">
+              <span class="dossier-name">${tr.icon} ${tr.name}</span>
+              <span class="dossier-badge" style="color:${tr.color};border-color:${tr.color}">MUTAÇÃO NIGHTMARE</span>
+            </div>
+            <div class="dossier-code">PROTOCOLO ÔMEGA • HP INIMIGO +65% • PONTOS +50%</div>
+            <p class="dossier-lore" style="color:#e2e8f0">${tr.desc}</p>
+          </div>
+        `;
+        list.appendChild(card);
+      }
+      for (const m of MKD.MAPS) {
+        const nm = m.nightmare;
+        if (!nm) continue;
+        const card = document.createElement('div');
+        card.className = 'dossier-card';
+        card.style.borderColor = '#991b1b';
+        card.innerHTML = `
+          <div class="dossier-body">
+            <div class="dossier-top">
+              <span class="dossier-name">${m.name} — ${nm.name}</span>
+              <span class="dossier-badge" style="color:#fca5a5;border-color:#ef4444">${nm.badge}</span>
+            </div>
+            <div class="dossier-code">DIFICULDADE: ${m.diffLabel.toUpperCase()} • ${MKD.getMapPaths(m).length} ${MKD.getMapPaths(m).length > 1 ? 'ROTAS' : 'ROTA'}</div>
+            <p class="dossier-lore">${nm.desc}</p>
+          </div>
+        `;
+        list.appendChild(card);
+      }
+      return;
+    }
 
     if (state.dossierTab === 'heroes') {
       for (const id of MKD.HERO_ORDER) {
@@ -529,9 +571,9 @@
     state.mapIndex = idx;
     state.mapDef = MKD.MAPS[idx];
     state.grid = MKD.buildMapGrid(state.mapDef);
-    state.mapCanvas = MKD.renderMapCanvas(state.mapDef, state.grid);
+    state.mapCanvas = MKD.renderMapCanvas(state.mapDef, state.grid, state.nightmareMode);
 
-    state.energy = state.mapDef.startEnergy;
+    state.energy = state.nightmareMode ? Math.round(state.mapDef.startEnergy * 1.2) : state.mapDef.startEnergy;
     state.lives = state.mapDef.startLives;
     state.maxLives = state.mapDef.startLives;
     state.score = 0;
@@ -551,8 +593,9 @@
     state.speed = 1;
     state.paused = false;
     state.dossierOpen = false;
-    state.shake = 0;
+    state.shake = state.nightmareMode ? 8 : 0;
     state.empFlash = 0;
+    state.hazards = { meteors: [], craters: [], lightnings: [], lavaSpouts: [], lightningFlash: 0, eventTimer: 1.8 };
 
     state.towers = [];
     state.enemies = [];
@@ -570,11 +613,25 @@
     $('result-overlay').classList.add('hidden');
     $('pause-overlay').classList.add('hidden');
     $('dossier-overlay').classList.add('hidden');
-    $('game-shell').classList.remove('hidden');
+    const shell = $('game-shell');
+    shell.classList.remove('hidden');
+    shell.classList.toggle('nightmare-mode', state.nightmareMode);
+    const nmPill = $('hud-nightmare-pill');
+    if (nmPill) {
+      nmPill.classList.toggle('hidden', !state.nightmareMode);
+      if (state.nightmareMode && state.mapDef.nightmare) nmPill.textContent = `☠ ${state.mapDef.nightmare.badge}`;
+    }
     $('btn-speed').textContent = '1x';
 
-    showBanner(state.mapDef.name.toUpperCase(), `${state.hero.def.name} (Nv.1) • ${state.hero.skill.name} • Proteja suas torres!`, 3.2);
-    MKD.Audio.play('hero_up');
+    const pathCount = MKD.getMapPaths(state.mapDef).length;
+    if (state.nightmareMode && state.mapDef.nightmare) {
+      showBanner(`☠ NIGHTMARE: ${state.mapDef.name.toUpperCase()}`, `${state.mapDef.nightmare.name} • HP +65% • 5 Mutações Ativas!`, 3.6);
+      MKD.Audio.play('nightmare_alarm');
+      haptic(110);
+    } else {
+      showBanner(state.mapDef.name.toUpperCase(), `${state.hero.def.name} (Nv.1) • ${pathCount > 1 ? '⚠ 2 ROTAS DE INVASÃO!' : state.hero.skill.name}`, 3.2);
+      MKD.Audio.play('hero_up');
+    }
     updateHUD();
   }
 
@@ -583,6 +640,7 @@
     state.paused = false;
     state.dossierOpen = false;
     $('game-shell').classList.add('hidden');
+    $('game-shell').classList.remove('nightmare-mode');
     $('result-overlay').classList.add('hidden');
     $('pause-overlay').classList.add('hidden');
     $('dossier-overlay').classList.add('hidden');
@@ -591,68 +649,107 @@
     renderMenuCards();
   }
 
-  // ==================== WAVE SPAWNER ====================
+  // ==================== WAVE SPAWNER (MULTI-PATH + NIGHTMARE SCALING) ====================
   function startNextWave() {
     if (state.waveActive || state.screen !== 'play') return;
     state.wave++;
     state.waveActive = true;
     state.spawnQueue = [];
 
-    let hpMult = 1 + (state.mapIndex * 0.14);
+    const paths = MKD.getMapPaths(state.mapDef);
+    let hpMult = (state.mapDef.diffScale || 1.0) * (state.nightmareMode ? 1.65 : 1.0);
+    let laneCursor = (state.wave - 1) % paths.length;
 
     if (state.wave <= MKD.WAVES.length) {
       const waveDef = MKD.WAVES[state.wave - 1];
       for (const group of waveDef.spawns) {
-        for (let i = 0; i < group.n; i++) state.spawnQueue.push({ type: group.t, gap: group.gap, hpMult });
+        for (let i = 0; i < group.n; i++) {
+          const pIdx = laneCursor % paths.length;
+          laneCursor++;
+          state.spawnQueue.push({ type: group.t, gap: group.gap * (state.nightmareMode ? 0.92 : 1.0), hpMult, pathIndex: pIdx });
+        }
       }
-      showBanner(`ONDA ${state.wave}`, waveDef.label, 2.8);
+      const laneHint = paths.length > 1 ? ' (ROTAS A & B)' : '';
+      showBanner(`${state.nightmareMode ? '☠ ' : ''}ONDA ${state.wave}${laneHint}`, waveDef.label, 2.8);
       if (waveDef.boss) {
         MKD.Audio.play(waveDef.boss === 'DESTOROYAH' ? 'destoroyah' : (waveDef.boss === 'GIGAN' ? 'gigan' : 'boss'));
         state.shake = 12; haptic(130);
       } else {
-        MKD.Audio.play('place');
+        MKD.Audio.play(state.nightmareMode ? 'nightmare_alarm' : 'place');
       }
     } else {
       const extra = state.wave - MKD.WAVES.length;
       hpMult *= Math.pow(1.2, extra);
       const pool = ['skullcrawler','warbat','muto_male','muto_female','rodan','skar_king','destoroyah_agg'];
-      for (let i = 0; i < 14 + extra * 3; i++) state.spawnQueue.push({ type: pool[(i + state.wave) % pool.length], gap: Math.max(0.25, 0.68 - extra * 0.04), hpMult });
+      for (let i = 0; i < 14 + extra * 3; i++) {
+        state.spawnQueue.push({
+          type: pool[(i + state.wave) % pool.length],
+          gap: Math.max(0.24, 0.68 - extra * 0.04),
+          hpMult,
+          pathIndex: (i + state.wave) % paths.length,
+        });
+      }
       if (state.wave % 2 === 0) {
         const bp = ['gigan','mechagodzilla','ghidorah','destoroyah'];
         const bt = bp[Math.floor(state.wave / 2) % bp.length];
-        state.spawnQueue.push({ type: bt, gap: 1.5, hpMult });
+        state.spawnQueue.push({ type: bt, gap: 1.5, hpMult, pathIndex: (state.wave / 2) % paths.length });
         MKD.Audio.play(bt === 'destoroyah' ? 'destoroyah' : 'boss'); haptic(120);
       }
-      showBanner(`MODO INFINITO • ONDA ${state.wave}`, 'Titãs Ômega rompem o véu!', 2.8);
+      showBanner(`${state.nightmareMode ? '☠ ' : ''}MODO INFINITO • ONDA ${state.wave}`, 'Titãs Ômega rompem o véu!', 2.8);
     }
 
     state.spawnTimer = 0.2;
     updateHUD();
   }
 
-  function spawnEnemy(type, hpMult, overridePos) {
+  function spawnEnemy(type, hpMult, overridePos, pathIndex) {
     const def = MKD.ENEMIES[type];
-    const wp0 = state.mapDef.waypoints[0];
+    const paths = MKD.getMapPaths(state.mapDef);
+    const pIdx = overridePos && typeof overridePos.pathIndex === 'number'
+      ? overridePos.pathIndex
+      : (typeof pathIndex === 'number' ? pathIndex % paths.length : 0);
+    const wps = paths[pIdx] || paths[0];
+    const wp0 = wps[0];
     const T = MKD.TILE;
+    const isNm = state.nightmareMode;
     const maxHp = Math.round(def.hp * hpMult);
+
+    // Nightmare unique enemy mutations!
+    let nmMaxShield = 0;
+    if (isNm && !overridePos) {
+      if (def.boss) nmMaxShield = Math.round(maxHp * 0.30);
+      else if (type === 'muto_female' || type === 'skar_king' || type === 'rodan') nmMaxShield = Math.round(maxHp * 0.22);
+    }
+    const nmVolatile = isNm && !overridePos && (
+      def.boss || type === 'muto_male' || type === 'rodan' || type === 'destoroyah_agg' || (state.wave >= 5 && Math.random() < 0.35)
+    );
+    const nmSplit = isNm && !overridePos && (type === 'muto_female' || type === 'skar_king');
+    const nmJammer = isNm && (def.boss || type === 'muto_male' || type === 'rodan');
+
     state.enemies.push({
       type, name: def.name,
+      pathIndex: pIdx,
       x: overridePos ? overridePos.x : wp0[0] * T + T / 2 - 12,
       y: overridePos ? overridePos.y : wp0[1] * T + T / 2,
       wpIndex: overridePos ? overridePos.wpIndex : 1,
       dist: overridePos ? overridePos.dist : 0,
       hp: maxHp, maxHp, hpMult,
-      speed: def.speed, reward: def.reward, xp: def.xp || 20, damage: def.damage,
-      heroDmg: Math.round((def.heroDmg || 16) * (0.9 + hpMult * 0.12)),
-      towerDmg: Math.round((def.towerDmg || 18) * (0.9 + hpMult * 0.12)),
+      speed: def.speed * (isNm ? 1.10 : 1.0),
+      reward: def.reward, xp: Math.round((def.xp || 20) * (isNm ? 1.25 : 1.0)), damage: def.damage,
+      heroDmg: Math.round((def.heroDmg || 16) * (0.9 + hpMult * 0.12) * (isNm ? 1.18 : 1.0)),
+      towerDmg: Math.round((def.towerDmg || 18) * (0.9 + hpMult * 0.12) * (isNm ? 1.20 : 1.0)),
       towerRange: def.towerRange || 38,
       heroAtkCd: 0.6,
       towerAtkCd: 0.8 + Math.random() * 0.6,
       flying: !!def.flying, boss: !!def.boss,
       armor: def.armor || 0, regen: def.regen || 0,
       emp: !!def.emp, giganLaser: !!def.giganLaser, microOxygen: !!def.microOxygen,
-      splitOnHalf: !!def.splitOnHalf, hasSplit: false, abilityCd: 4.2,
+      splitOnHalf: !!def.splitOnHalf || (isNm && type === 'ghidorah'), hasSplit: false, abilityCd: 4.2,
       fireTrail: !!def.fireTrail, size: def.size || 16, scale: def.scale || 1,
+      // Nightmare mutation properties
+      nmShield: nmMaxShield, nmMaxShield, nmShieldRegenCd: def.boss ? 18 : 0,
+      nmCanEnrage: isNm && !overridePos, nmEnraged: false,
+      nmVolatile, nmSplit, nmJammer, nmJamCd: 5.5 + Math.random() * 2.5,
       slowFactor: 1, slowTimer: 0, freezeTimer: 0, stunTimer: 0,
       vulnMult: 1, vulnTimer: 0, antiRegenTimer: 0, hitFlash: 0, facing: 'right', dead: false,
     });
@@ -986,45 +1083,101 @@
   }
   function addFloat(x, y, text, color) { state.floats.push({ x, y, text, color: color || '#ffffff', life: 0.9 }); }
 
-  // ==================== DAMAGE & DEATH (+ HERO XP!) ====================
+  // ==================== DAMAGE & DEATH (+ NIGHTMARE MUTATIONS & HERO XP!) ====================
   function damageEnemy(e, rawDmg, opts) {
     if (e.dead) return;
     const arm = (opts && opts.armorPierce) ? 0 : (e.armor || 0);
     let dmg = rawDmg * (1 - arm) * (e.vulnMult || 1);
     if (opts && opts.airBonus && e.flying) dmg *= opts.airBonus;
-    e.hp -= dmg;
     e.hitFlash = 0.1;
 
-    if (opts && opts.fromHero && state.hero && state.hero.alive && state.hero.furyTimer > 0) {
-      state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + dmg * 0.25);
+    // Nightmare Phase Shield absorbs damage first and blocks CC while active!
+    let shielded = false;
+    if (e.nmShield > 0) {
+      shielded = true;
+      const abs = Math.min(e.nmShield, dmg);
+      e.nmShield -= abs;
+      dmg -= abs;
+      if (e.nmShield <= 0) {
+        e.nmShield = 0;
+        spawnBurst(e.x, e.y, '#a855f7', 16);
+        addFloat(e.x, e.y - 12, 'ESCUDO QUEBRADO!', '#c084fc');
+        MKD.Audio.play('shield_break');
+      }
     }
 
-    if (opts && opts.freezeDur) e.freezeTimer = Math.max(e.freezeTimer, e.boss ? opts.freezeDur * 0.45 : opts.freezeDur);
-    if (opts && opts.stunDur) e.stunTimer = Math.max(e.stunTimer, opts.stunDur);
-    if (opts && opts.slow) {
-      const mult = e.boss ? 0.45 : 1;
-      e.slowFactor = Math.min(e.slowFactor, 1 - opts.slow * mult);
-      e.slowTimer = Math.max(e.slowTimer, (opts.slowDur || 2.0) * (e.boss ? 0.65 : 1));
+    if (dmg > 0) e.hp -= dmg;
+
+    if (opts && opts.fromHero && state.hero && state.hero.alive && state.hero.furyTimer > 0) {
+      state.hero.hp = Math.min(state.hero.maxHp, state.hero.hp + (rawDmg * 0.25));
+    }
+
+    if (!shielded) {
+      if (opts && opts.freezeDur) e.freezeTimer = Math.max(e.freezeTimer, e.boss ? opts.freezeDur * 0.45 : opts.freezeDur);
+      if (opts && opts.stunDur) e.stunTimer = Math.max(e.stunTimer, opts.stunDur);
+      if (opts && opts.slow) {
+        const mult = e.boss ? 0.45 : 1;
+        e.slowFactor = Math.min(e.slowFactor, 1 - opts.slow * mult);
+        e.slowTimer = Math.max(e.slowTimer, (opts.slowDur || 2.0) * (e.boss ? 0.65 : 1));
+      }
     }
     if (opts && opts.vuln) { e.vulnMult = Math.max(e.vulnMult, 1 + opts.vuln); e.vulnTimer = Math.max(e.vulnTimer, opts.vulnDur || 3.5); }
     if (opts && opts.antiRegenDur) e.antiRegenTimer = Math.max(e.antiRegenTimer, opts.antiRegenDur);
 
+    // Nightmare Alpha Enrage (< 40% HP)
+    if (e.nmCanEnrage && !e.nmEnraged && e.hp > 0 && e.hp <= e.maxHp * 0.40) {
+      e.nmEnraged = true;
+      spawnBurst(e.x, e.y, '#ef4444', 12);
+      addFloat(e.x, e.y - 12, '🔥 FÚRIA!', '#f87171');
+      if (e.boss || Math.random() < 0.35) MKD.Audio.play('enrage');
+    }
+
+    // Half-HP Split (Destoroyah always; King Ghidorah in Nightmare!)
     if (e.splitOnHalf && !e.hasSplit && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
       e.hasSplit = true;
-      showBanner('DIVISÃO MICRO-OXIGÊNIO!', 'Destoroyah liberou Agregados!', 2.2);
-      spawnBurst(e.x, e.y, '#db2777', 26); MKD.Audio.play('destoroyah'); state.shake = 10;
-      for (let i = 0; i < 3; i++) spawnEnemy('destoroyah_agg', e.hpMult, { x: e.x + (i - 1) * 10, y: e.y + (i - 1) * 6, wpIndex: e.wpIndex, dist: e.dist });
+      if (e.type === 'ghidorah') {
+        showBanner('☠ TEMPESTADE DE GHIDORAH!', 'Monstro Zero convocou Warbats!', 2.2);
+        spawnBurst(e.x, e.y, '#fde047', 26); MKD.Audio.play('thunder'); state.shake = 9;
+        for (let i = 0; i < 2; i++) spawnEnemy('warbat', e.hpMult * 0.65, { x: e.x + (i === 0 ? -12 : 12), y: e.y + (i === 0 ? -6 : 6), wpIndex: e.wpIndex, dist: e.dist, pathIndex: e.pathIndex });
+      } else {
+        showBanner('DIVISÃO MICRO-OXIGÊNIO!', 'Destoroyah liberou Agregados!', 2.2);
+        spawnBurst(e.x, e.y, '#db2777', 26); MKD.Audio.play('destoroyah'); state.shake = 10;
+        for (let i = 0; i < 3; i++) spawnEnemy('destoroyah_agg', e.hpMult, { x: e.x + (i - 1) * 10, y: e.y + (i - 1) * 6, wpIndex: e.wpIndex, dist: e.dist, pathIndex: e.pathIndex });
+      }
     }
 
     if (e.hp <= 0) {
       e.dead = true;
       state.energy += e.reward;
-      state.score += e.reward * 10;
+      state.score += Math.round(e.reward * (state.nightmareMode ? 15 : 10));
       state.argoCharge = Math.min(100, state.argoCharge + (e.boss ? 35 : 4.2));
       state.progress.kills[e.type] = (state.progress.kills[e.type] || 0) + 1;
       saveProgress(state.progress);
 
-      // Award Hero XP (100% if Hero killed or nearby, 50% tactical assist XP otherwise)
+      // Nightmare Mutation: Radioactive Rupture (Death Nova damages nearby towers & Hero!)
+      if (e.nmVolatile) {
+        const rad = e.boss ? 68 : 46;
+        const burstDmg = e.boss ? 58 : 22;
+        state.beams.push({ kind: 'nova', x: e.x, y: e.y, r: rad, color: '#84cc16', life: 0.35, maxLife: 0.35 });
+        spawnBurst(e.x, e.y, '#84cc16', 18);
+        addFloat(e.x, e.y - 16, '☢ RUPTURA!', '#bef264');
+        for (const t of state.towers) {
+          if (!t.destroyed && Math.hypot(t.x - e.x, t.y - e.y) <= rad) damageTower(t, burstDmg);
+        }
+        if (state.hero && state.hero.alive && Math.hypot(state.hero.x - e.x, state.hero.y - e.y) <= rad) {
+          damageHero(Math.round(burstDmg * 0.9));
+        }
+      }
+
+      // Nightmare Mutation: Parasite Swarm Split on death!
+      if (e.nmSplit) {
+        addFloat(e.x, e.y - 14, '🥚 ENXAME!', '#fb923c');
+        for (let i = 0; i < 2; i++) {
+          spawnEnemy('skullcrawler', e.hpMult * 0.45, { x: e.x + (i === 0 ? -8 : 8), y: e.y + (i === 0 ? -5 : 5), wpIndex: e.wpIndex, dist: e.dist, pathIndex: e.pathIndex });
+        }
+      }
+
+      // Award Hero XP (100% if Hero killed or nearby, 55% tactical assist XP otherwise)
       if (state.hero) {
         const nearHero = state.hero.alive && Math.hypot(e.x - state.hero.x, e.y - state.hero.y) <= 125;
         const xpGain = Math.round(e.xp * ((opts && opts.fromHero) || nearHero ? 1.0 : 0.55));
@@ -1056,6 +1209,107 @@
     updateHUD();
   }
 
+  // ==================== NIGHTMARE ENVIRONMENTAL CATACLYSMS ====================
+  function updateNightmareHazards(dt) {
+    if (!state.nightmareMode || !state.mapDef || !state.mapDef.nightmare) return;
+    const hz = state.hazards;
+    const weather = state.mapDef.nightmare.weather;
+
+    if (hz.lightningFlash > 0) hz.lightningFlash = Math.max(0, hz.lightningFlash - dt * 2.4);
+
+    // Update active lightning bolts
+    for (let i = hz.lightnings.length - 1; i >= 0; i--) {
+      hz.lightnings[i].life -= dt;
+      if (hz.lightnings[i].life <= 0) hz.lightnings.splice(i, 1);
+    }
+
+    // Update lava spouts / fissure eruptions
+    for (let i = hz.lavaSpouts.length - 1; i >= 0; i--) {
+      const sp = hz.lavaSpouts[i];
+      sp.life -= dt;
+      if (Math.random() < dt * 18) {
+        state.particles.push({ x: sp.x + (Math.random() - 0.5) * 10, y: sp.y, vx: (Math.random() - 0.5) * 28, vy: -35 - Math.random() * 40, life: 0.45, maxLife: 0.45, color: sp.color, size: 2 });
+      }
+      if (sp.life <= 0) hz.lavaSpouts.splice(i, 1);
+    }
+
+    // Update falling meteors (warning -> fall -> impact + crater!)
+    for (let i = hz.meteors.length - 1; i >= 0; i--) {
+      const m = hz.meteors[i];
+      if (m.warn > 0) {
+        m.warn -= dt;
+      } else {
+        m.prog += dt * 2.8;
+        m.cx = m.sx + (m.tx - m.sx) * Math.min(1, m.prog);
+        m.cy = m.sy + (m.ty - m.sy) * Math.min(1, m.prog);
+        if (Math.random() < 0.85) {
+          state.particles.push({ x: m.cx, y: m.cy, vx: -18 + (Math.random() - 0.5) * 16, vy: -18, life: 0.3, maxLife: 0.3, color: Math.random() > 0.4 ? '#f97316' : '#fde047', size: 2 });
+        }
+        if (m.prog >= 1) {
+          state.shake = Math.max(state.shake, 7);
+          hz.lightningFlash = Math.max(hz.lightningFlash, 0.28);
+          MKD.Audio.play('meteor');
+          spawnBurst(m.tx, m.ty, '#f97316', 24);
+          spawnBurst(m.tx, m.ty, '#fde047', 12);
+          state.beams.push({ kind: 'nova', x: m.tx, y: m.ty, r: 28, color: '#ef4444', life: 0.35, maxLife: 0.35 });
+          hz.craters.push({ x: m.tx, y: m.ty, life: 16 });
+          if (hz.craters.length > 7) hz.craters.shift();
+          // Chaotic meteor impact scorches both Kaijus and Towers right at ground zero!
+          for (const e of state.enemies) if (!e.dead && Math.hypot(e.x - m.tx, e.y - m.ty) <= 28) damageEnemy(e, 45 + state.wave * 8, {});
+          for (const t of state.towers) if (!t.destroyed && Math.hypot(t.x - m.tx, t.y - m.ty) <= 18) damageTower(t, 22);
+          hz.meteors.splice(i, 1);
+        }
+      }
+    }
+
+    for (let i = hz.craters.length - 1; i >= 0; i--) {
+      hz.craters[i].life -= dt;
+      if (Math.random() < dt * 2.5) state.particles.push({ x: hz.craters[i].x + (Math.random() - 0.5) * 10, y: hz.craters[i].y, vx: 4, vy: -12, life: 0.5, maxLife: 0.5, color: '#64748b', size: 2 });
+      if (hz.craters[i].life <= 0) hz.craters.splice(i, 1);
+    }
+
+    // Trigger periodic dramatic cataclysm events!
+    hz.eventTimer -= dt;
+    if (hz.eventTimer <= 0) {
+      if (weather === 'storm') {
+        hz.eventTimer = 2.6 + Math.random() * 2.8;
+        const lx = 36 + Math.random() * (MKD.W - 72);
+        const pts = [{ x: lx, y: 0 }];
+        let cx = lx, cy = 0;
+        for (let s = 1; s <= 6; s++) { cx += (Math.random() - 0.5) * 26; cy = (MKD.H * 0.85) * (s / 6); pts.push({ x: cx, y: cy }); }
+        hz.lightnings.push({ pts, color: '#e0f2fe', life: 0.28, maxLife: 0.28 });
+        hz.lightningFlash = 0.58;
+        state.shake = Math.max(state.shake, 4);
+        MKD.Audio.play('thunder');
+      } else if (weather === 'meteors') {
+        hz.eventTimer = 3.0 + Math.random() * 2.4;
+        const tx = 44 + Math.random() * (MKD.W - 88), ty = 34 + Math.random() * (MKD.H - 68);
+        hz.meteors.push({ sx: tx - 95, sy: -20, tx, ty, cx: tx - 95, cy: -20, warn: 0.9, prog: 0 });
+      } else if (weather === 'lava' || weather === 'gravity_rift' || weather === 'blizzard_abyss') {
+        hz.eventTimer = 2.4 + Math.random() * 2.2;
+        const fissures = state.mapDef.nightmare.fissures || [];
+        if (fissures.length > 0) {
+          const pick = fissures[Math.floor(Math.random() * fissures.length)];
+          const fx = pick[0] * MKD.TILE + 12, fy = pick[1] * MKD.TILE + 12;
+          const col = weather === 'gravity_rift' ? '#c084fc' : (weather === 'blizzard_abyss' ? '#fbbf24' : '#f97316');
+          hz.lavaSpouts.push({ x: fx, y: fy, color: col, life: 0.9, maxLife: 0.9 });
+          state.beams.push({ kind: 'nova', x: fx, y: fy, r: 24, color: col, life: 0.4, maxLife: 0.4 });
+          state.shake = Math.max(state.shake, 3);
+          MKD.Audio.play('lava');
+        }
+      } else if (weather === 'plasma_blackout') {
+        hz.eventTimer = 2.2 + Math.random() * 2.4;
+        const x1 = 30 + Math.random() * (MKD.W - 60), y1 = 16 + Math.random() * 70;
+        const x2 = x1 + (Math.random() - 0.5) * 140, y2 = Math.min(MKD.H - 20, y1 + 80 + Math.random() * 90);
+        const pts = [{ x: x1, y: y1 }];
+        for (let s = 1; s <= 5; s++) pts.push({ x: x1 + (x2 - x1) * (s / 5) + (Math.random() - 0.5) * 18, y: y1 + (y2 - y1) * (s / 5) });
+        hz.lightnings.push({ pts, color: Math.random() > 0.5 ? '#22d3ee' : '#f43f5e', life: 0.26, maxLife: 0.26 });
+        hz.lightningFlash = 0.36;
+        MKD.Audio.play('thunder');
+      }
+    }
+  }
+
   // ==================== UPDATE SIMULATION ====================
   function update(dt) {
     if (state.screen !== 'play' || state.paused) return;
@@ -1066,11 +1320,13 @@
     if (state.bannerTimer > 0) state.bannerTimer = Math.max(0, state.bannerTimer - dt);
     if (state.mothraOverclockTimer > 0) state.mothraOverclockTimer = Math.max(0, state.mothraOverclockTimer - dt);
 
+    updateNightmareHazards(dt);
+
     if (state.waveActive && state.spawnQueue.length > 0) {
       state.spawnTimer -= dt;
       if (state.spawnTimer <= 0) {
         const next = state.spawnQueue.shift();
-        spawnEnemy(next.type, next.hpMult);
+        spawnEnemy(next.type, next.hpMult, null, next.pathIndex);
         state.spawnTimer = next.gap;
       }
     }
@@ -1169,8 +1425,8 @@
       if (p.x > MKD.W + 60) state.argoPlane = null;
     }
 
-    // Enemies movement + ATTACKING TOWERS & HERO!
-    const wps = state.mapDef.waypoints, T = MKD.TILE;
+    // Enemies movement (MULTI-PATH) + ATTACKING TOWERS & HERO + NIGHTMARE MUTATIONS!
+    const paths = MKD.getMapPaths(state.mapDef), T = MKD.TILE;
     for (const e of state.enemies) {
       if (e.dead) continue;
       if (e.hitFlash > 0) e.hitFlash -= dt;
@@ -1182,6 +1438,39 @@
       if (e.regen && e.antiRegenTimer <= 0 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.regen * dt);
       if (e.fireTrail && Math.random() < dt * 12) state.particles.push({ x: e.x, y: e.y + 4, vx: (Math.random() - 0.5) * 10, vy: 8, life: 0.35, maxLife: 0.35, color: '#f97316', size: 2 });
       if (e.microOxygen && Math.random() < dt * 10) state.particles.push({ x: e.x + (Math.random() - 0.5) * 20, y: e.y + (Math.random() - 0.5) * 18, vx: 0, vy: -12, life: 0.4, maxLife: 0.4, color: '#db2777', size: 2 });
+      if (e.nmEnraged && Math.random() < dt * 9) state.particles.push({ x: e.x + (Math.random() - 0.5) * 12, y: e.y - 2, vx: 0, vy: -16, life: 0.3, maxLife: 0.3, color: '#ef4444', size: 2 });
+
+      // Nightmare Boss Periodic Shield Recharge!
+      if (e.boss && e.nmMaxShield > 0 && e.nmShield <= 0) {
+        e.nmShieldRegenCd -= dt;
+        if (e.nmShieldRegenCd <= 0) {
+          e.nmShieldRegenCd = 18;
+          e.nmShield = Math.round(e.nmMaxShield * 0.40);
+          spawnBurst(e.x, e.y, '#a855f7', 14);
+          addFloat(e.x, e.y - 14, '🛡️ ESCUDO RECARREGADO!', '#c084fc');
+        }
+      }
+
+      // Nightmare Jammer EMP Spark
+      if (e.nmJammer) {
+        e.nmJamCd -= dt;
+        if (e.nmJamCd <= 0) {
+          e.nmJamCd = 6.2;
+          let nearT = null, bestJ = 76;
+          for (const t of state.towers) {
+            if (t.destroyed) continue;
+            const d = Math.hypot(t.x - e.x, t.y - e.y);
+            if (d < bestJ) { bestJ = d; nearT = t; }
+          }
+          if (nearT) {
+            nearT.stunTimer = Math.max(nearT.stunTimer, 1.2);
+            state.beams.push({ kind: 'line', x1: e.x, y1: e.y - 3, x2: nearT.x, y2: nearT.y, color: '#a855f7', width: 2, life: 0.22, maxLife: 0.22 });
+            addFloat(nearT.x, nearT.y - 10, '⚡ JAM EMP!', '#c084fc');
+          }
+        }
+      }
+
+      const enrageAtkMult = e.nmEnraged ? 1.35 : 1.0;
 
       // 1) Attack Hero Titan when close
       let engagedHero = false;
@@ -1189,7 +1478,7 @@
         const dHero = Math.hypot(e.x - h.x, e.y - h.y);
         if (dHero <= (e.boss ? 44 : 32)) {
           if (!e.flying && !h.def.flying) engagedHero = true;
-          e.heroAtkCd -= dt;
+          e.heroAtkCd -= dt * enrageAtkMult;
           if (e.heroAtkCd <= 0) {
             e.heroAtkCd = e.boss ? 1.15 : 1.05;
             state.beams.push({ kind: 'line', x1: e.x, y1: e.y - 2, x2: h.x, y2: h.y - 2, color: '#ef4444', width: e.boss ? 3 : 2, life: 0.14, maxLife: 0.14 });
@@ -1199,7 +1488,7 @@
       }
 
       // 2) KAIJU DESTRUCTION: Enemies attack nearby active Human Towers as they march!
-      e.towerAtkCd -= dt;
+      e.towerAtkCd -= dt * enrageAtkMult;
       if (e.towerAtkCd <= 0) {
         let nearTower = null, bestTD = e.towerRange;
         for (const t of state.towers) {
@@ -1253,11 +1542,13 @@
         }
       }
 
+      const wps = paths[e.pathIndex] || paths[0];
       const targetWp = wps[e.wpIndex];
       if (!targetWp) continue;
       const tx = targetWp[0] * T + T / 2, ty = targetWp[1] * T + T / 2, dx = tx - e.x, dy = ty - e.y, d = Math.hypot(dx, dy);
       const engageSlow = engagedHero ? (e.boss ? 0.55 : 0.28) : 1;
-      const step = e.speed * e.slowFactor * engageSlow * dt;
+      const enrageSpd = e.nmEnraged ? 1.38 : 1.0;
+      const step = e.speed * e.slowFactor * engageSlow * enrageSpd * dt;
       if (Math.abs(dx) > 1) e.facing = dx >= 0 ? 'right' : 'left';
       if (d <= step) {
         e.x = tx; e.y = ty; e.dist += d; e.wpIndex++;
@@ -1287,7 +1578,7 @@
         if (e.dead || (e.flying && !def.canAir)) continue;
         const d = Math.hypot(e.x - t.x, e.y - t.y);
         if (d > effRange) continue;
-        let sc = t.targetMode === 'first' ? e.dist : (t.targetMode === 'strong' ? e.hp : -d);
+        let sc = t.targetMode === 'first' ? e.dist : (t.targetMode === 'strong' ? (e.hp + e.nmShield) : -d);
         if (t.type === 'sam' && e.flying) sc += 50000;
         inRange.push({ e, d, sc });
       }
@@ -1386,11 +1677,13 @@
           if (inc > 0) addFloat(t.x, t.y - 10, `+${inc}⚡`, '#fde047');
         }
       }
-      const bonus = 30 + state.wave * 10 + radarIncome;
-      state.energy += bonus; state.score += bonus * 5;
+      const bonus = 30 + state.wave * 10 + radarIncome + (state.nightmareMode ? 20 : 0);
+      state.energy += bonus; state.score += bonus * (state.nightmareMode ? 8 : 5);
       addFloat(MKD.W / 2, 46, `ONDA ${state.wave} LIMPA! +${bonus}⚡`, '#22c55e');
-      const mapId = state.mapDef.id; state.progress.bestWave[mapId] = Math.max(state.progress.bestWave[mapId] || 0, state.wave); saveProgress(state.progress);
-      if (!state.endless && state.wave >= MKD.WAVES.length) { state.progress.cleared[mapId] = true; saveProgress(state.progress); triggerEnd(true); return; }
+      const saveKey = state.nightmareMode ? `${state.mapDef.id}_nm` : state.mapDef.id;
+      state.progress.bestWave[saveKey] = Math.max(state.progress.bestWave[saveKey] || 0, state.wave);
+      saveProgress(state.progress);
+      if (!state.endless && state.wave >= MKD.WAVES.length) { state.progress.cleared[saveKey] = true; saveProgress(state.progress); triggerEnd(true); return; }
       updateHUD();
     }
 
@@ -1409,11 +1702,11 @@
   function triggerEnd(victory) {
     state.screen = victory ? 'victory' : 'gameover';
     MKD.Audio.play(victory ? 'win' : 'destoroyah');
-    $('result-title').textContent = victory ? 'VITÓRIA DA MONARCH!' : 'BASE DESTRUÍDA!';
+    $('result-title').textContent = victory ? (state.nightmareMode ? '☠ VITÓRIA NIGHTMARE!' : 'VITÓRIA DA MONARCH!') : 'BASE DESTRUÍDA!';
     $('result-title').style.color = victory ? '#fde047' : '#ef4444';
     $('result-sub').textContent = victory
-      ? `Você e ${state.hero.def.name} (Nv.${state.hero.level}) derrotaram Destoroyah em ${state.mapDef.name}! Pontuação: ${state.score}`
-      : `Os Titãs romperam as defesas na Onda ${state.wave}. Pontuação: ${state.score}`;
+      ? `Você e ${state.hero.def.name} (Nv.${state.hero.level}) sobreviveram a ${state.mapDef.name}${state.nightmareMode ? ' (MODO NIGHTMARE)' : ''}! Pontuação: ${state.score}`
+      : `Os Titãs romperam as defesas na Onda ${state.wave}${state.nightmareMode ? ' (NIGHTMARE)' : ''}. Pontuação: ${state.score}`;
     $('btn-endless').classList.toggle('hidden', !victory);
     $('result-overlay').classList.remove('hidden');
   }
@@ -1428,25 +1721,66 @@
     if (state.shake > 0.3) ctx.translate(Math.round((Math.random() - 0.5) * state.shake), Math.round((Math.random() - 0.5) * state.shake));
     ctx.drawImage(state.mapCanvas, 0, 0);
 
-    const sh = Math.floor(state.tick * 4) % 4;
-    ctx.fillStyle = state.mapDef.id === 'hollow' ? 'rgba(165,243,252,0.32)' : 'rgba(255,255,255,0.20)';
-    for (const [wc, wr] of state.mapDef.waterTiles || []) { ctx.fillRect(wc * MKD.TILE + 3 + sh * 2, wr * MKD.TILE + 9, 6, 1); ctx.fillRect(wc * MKD.TILE + 14 - sh * 2, wr * MKD.TILE + 17, 5, 1); }
-
-    const wp0 = state.mapDef.waypoints[0];
-    ctx.fillStyle = `rgba(239,68,68,${(0.25 + 0.22 * Math.sin(state.tick * 5)).toFixed(2)})`;
-    ctx.fillRect(wp0[0] * MKD.TILE, wp0[1] * MKD.TILE, MKD.TILE, MKD.TILE);
-    ctx.fillStyle = '#fde047'; ctx.fillRect(wp0[0] * MKD.TILE + 2, wp0[1] * MKD.TILE + 4 + (Math.floor(state.tick * 12) % 14), 2, 3);
-
+    const T = MKD.TILE;
+    const isNm = state.nightmareMode;
+    const nm = state.mapDef.nightmare;
     const blink = Math.floor(state.tick * 3) % 2 === 0;
-    for (const d of state.mapDef.decor || []) {
-      const dx = d.c * MKD.TILE, dy = d.r * MKD.TILE;
-      if (state.mapDef.id === 'tokyo' && (d.type === 'building' || d.type === 'tokyo_tower')) { if (blink) { ctx.fillStyle = '#ef4444'; ctx.fillRect(dx + (d.type === 'tokyo_tower' ? 11 : 17), dy + (d.type === 'tokyo_tower' ? 0 : 2), 2, 2); } }
-      else if (state.mapDef.id === 'skull' && d.type === 'totem') { ctx.fillStyle = blink ? '#fde047' : '#f97316'; ctx.fillRect(dx + 10, dy + (blink ? 0 : 1), 4, 3); }
-      else if (state.mapDef.id === 'hollow' && (d.type === 'crystal' || d.type === 'crystal_pink' || d.type === 'monolith')) { const gA = (0.12 + 0.1 * Math.sin(state.tick * 3.5 + d.c)).toFixed(2); ctx.fillStyle = d.type === 'crystal_pink' ? `rgba(244,114,182,${gA})` : `rgba(56,189,248,${gA})`; ctx.fillRect(dx + 2, dy + 2, 20, 20); }
+    const sh = Math.floor(state.tick * 4) % 4;
+
+    ctx.fillStyle = (isNm && state.mapDef.id === 'skull') ? 'rgba(253,224,71,0.42)' : (state.mapDef.id === 'hollow' ? 'rgba(165,243,252,0.32)' : 'rgba(255,255,255,0.20)');
+    for (const [wc, wr] of state.mapDef.waterTiles || []) { ctx.fillRect(wc * T + 3 + sh * 2, wr * T + 9, 6, 1); ctx.fillRect(wc * T + 14 - sh * 2, wr * T + 17, 5, 1); }
+
+    // Animated Nightmare glowing fissures & scorched meteor craters on terrain!
+    if (isNm && nm && nm.fissures) {
+      const pulse = 0.35 + 0.35 * Math.sin(state.tick * 6);
+      const glowCol = nm.weather === 'gravity_rift' ? `rgba(192,132,252,${pulse.toFixed(2)})` : (nm.weather === 'blizzard_abyss' ? `rgba(251,191,36,${pulse.toFixed(2)})` : `rgba(249,115,22,${pulse.toFixed(2)})`);
+      for (const [fc, fr] of nm.fissures) {
+        ctx.fillStyle = glowCol;
+        ctx.fillRect(fc * T + 2, fr * T + 8, 20, 8);
+        ctx.fillStyle = '#fef08a';
+        if (blink) ctx.fillRect(fc * T + 8 + ((fc * 3) % 6), fr * T + 11, 3, 2);
+      }
+    }
+    if (isNm && state.hazards.craters.length > 0) {
+      for (const cr of state.hazards.craters) {
+        drawPixelCircle(cr.x, cr.y, 9, 'rgba(9,11,18,0.72)', '#7c2d12');
+        drawPixelCircle(cr.x, cr.y, 4, blink ? 'rgba(249,115,22,0.65)' : 'rgba(239,68,68,0.45)', null);
+      }
     }
 
-    const lastWp = state.mapDef.waypoints[state.mapDef.waypoints.length - 1];
-    if (MKD.SPRITES.base) { const bx = lastWp[0] * MKD.TILE - 4, by = lastWp[1] * MKD.TILE - 2; ctx.drawImage(MKD.SPRITES.base, bx, by); ctx.fillStyle = blink ? '#a5f3fc' : '#38bdf8'; ctx.fillRect(bx + 14, by, 2, 2); }
+    // Pulse ALL invasion portals (single or dual lane!)
+    const paths = MKD.getMapPaths(state.mapDef);
+    paths.forEach((wps) => {
+      const wp0 = wps[0];
+      ctx.fillStyle = `rgba(239,68,68,${(0.25 + 0.24 * Math.sin(state.tick * 5)).toFixed(2)})`;
+      ctx.fillRect(wp0[0] * T, wp0[1] * T, T, T);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(wp0[0] * T + 2, wp0[1] * T + 4 + (Math.floor(state.tick * 12) % 14), 2, 3);
+    });
+
+    for (const d of state.mapDef.decor || []) {
+      const dx = d.c * T, dy = d.r * T;
+      if ((state.mapDef.id === 'tokyo' || state.mapDef.id === 'sf_bridge') && (d.type === 'building' || d.type === 'tokyo_tower' || d.type === 'golden_gate')) {
+        if (blink) { ctx.fillStyle = '#ef4444'; ctx.fillRect(dx + (d.type === 'tokyo_tower' ? 11 : 17), dy + (d.type === 'tokyo_tower' ? 0 : 2), 2, 2); }
+      } else if (state.mapDef.id === 'sf_bridge' && d.type === 'lighthouse') {
+        ctx.fillStyle = blink ? 'rgba(253,224,71,0.55)' : 'rgba(253,224,71,0.18)'; ctx.fillRect(dx + 14, dy + 2, 10, 4);
+      } else if (state.mapDef.id === 'hongkong' && (d.type === 'hk_tower' || d.type === 'neon_sign')) {
+        if (blink || !isNm) { ctx.fillStyle = isNm ? '#ef4444' : '#22d3ee'; ctx.fillRect(dx + 4, dy + 4, 2, 3); }
+      } else if (state.mapDef.id === 'skull' && d.type === 'totem') {
+        ctx.fillStyle = blink ? '#fde047' : '#f97316'; ctx.fillRect(dx + 10, dy + (blink ? 0 : 1), 4, 3);
+      } else if (state.mapDef.id === 'hollow' && (d.type === 'crystal' || d.type === 'crystal_pink' || d.type === 'monolith')) {
+        const gA = (0.12 + 0.1 * Math.sin(state.tick * 3.5 + d.c)).toFixed(2);
+        ctx.fillStyle = d.type === 'crystal_pink' ? `rgba(244,114,182,${gA})` : `rgba(56,189,248,${gA})`;
+        ctx.fillRect(dx + 2, dy + 2, 20, 20);
+      } else if (state.mapDef.id === 'antarctica' && d.type === 'frozen_titan') {
+        const gA = (0.18 + 0.16 * Math.sin(state.tick * 4 + d.c)).toFixed(2);
+        ctx.fillStyle = isNm ? `rgba(245,158,11,${gA})` : `rgba(125,211,252,${gA})`;
+        ctx.fillRect(dx + 2, dy + 2, 20, 20);
+      }
+    }
+
+    const lastWp = paths[0][paths[0].length - 1];
+    if (MKD.SPRITES.base) { const bx = lastWp[0] * T - 4, by = lastWp[1] * T - 2; ctx.drawImage(MKD.SPRITES.base, bx, by); ctx.fillStyle = blink ? (isNm ? '#ef4444' : '#a5f3fc') : '#38bdf8'; ctx.fillRect(bx + 14, by, 2, 2); }
 
     if (state.selectedTower) {
       const st = state.selectedTower, stats = getTowerStats(st), effR = stats.range + (st.rangeBonus || 0);
@@ -1455,21 +1789,20 @@
         if (st.type === 'radar') drawPixelCircle(st.x, st.y, stats.buffRange || 62, 'rgba(253,224,71,0.10)', '#fde047');
       }
       ctx.strokeStyle = st.destroyed ? '#f97316' : '#fde047'; ctx.lineWidth = 1;
-      ctx.strokeRect(st.c * MKD.TILE + 0.5, st.r * MKD.TILE + 0.5, MKD.TILE - 1, MKD.TILE - 1);
+      ctx.strokeRect(st.c * T + 0.5, st.r * T + 0.5, T - 1, T - 1);
     }
 
     if (state.hoverTile && state.selectedBuild && !state.argoMode && !state.heroMoveMode) {
       const { c, r } = state.hoverTile, def = MKD.TOWERS[state.selectedBuild], ok = canPlace(c, r) && state.energy >= def.cost;
-      drawPixelCircle(c * MKD.TILE + 12, r * MKD.TILE + 12, def.levels[0].range, ok ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)', ok ? '#22c55e' : '#ef4444');
-      ctx.fillStyle = ok ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.35)'; ctx.fillRect(c * MKD.TILE + 1, r * MKD.TILE + 1, MKD.TILE - 2, MKD.TILE - 2);
+      drawPixelCircle(c * T + 12, r * T + 12, def.levels[0].range, ok ? 'rgba(34,197,94,0.14)' : 'rgba(239,68,68,0.14)', ok ? '#22c55e' : '#ef4444');
+      ctx.fillStyle = ok ? 'rgba(34,197,94,0.3)' : 'rgba(239,68,68,0.35)'; ctx.fillRect(c * T + 1, r * T + 1, T - 2, T - 2);
     }
 
     // Human Towers + Smoking Ruins + Tower HP Bars!
     const animFrame = Math.floor(state.tick * 4) % 2;
     for (const t of state.towers) {
       if (t.destroyed) {
-        // Smoking destroyed ruin sprite + blinking amber rebuild signal!
-        ctx.fillStyle = 'rgba(239,68,68,0.22)'; ctx.fillRect(t.c * MKD.TILE + 1, t.r * MKD.TILE + 1, MKD.TILE - 2, MKD.TILE - 2);
+        ctx.fillStyle = 'rgba(239,68,68,0.22)'; ctx.fillRect(t.c * T + 1, t.r * T + 1, T - 2, T - 2);
         const rSp = MKD.SPRITES.ruin[animFrame];
         ctx.drawImage(rSp, Math.round(t.x - 8), Math.round(t.y - 8));
         if (blink) {
@@ -1480,12 +1813,12 @@
         continue;
       }
 
-      ctx.fillStyle = '#090b12'; ctx.fillRect(t.c * MKD.TILE + 2, t.r * MKD.TILE + 17, 20, 5);
+      ctx.fillStyle = '#090b12'; ctx.fillRect(t.c * T + 2, t.r * T + 17, 20, 5);
       ctx.fillStyle = t.level === 2 ? (t.branch === 'a' ? '#0ea5e9' : '#db2777') : (t.level === 1 ? '#eab308' : '#334155');
-      ctx.fillRect(t.c * MKD.TILE + 3, t.r * MKD.TILE + 18, 18, 3);
+      ctx.fillRect(t.c * T + 3, t.r * T + 18, 18, 3);
       if (t.buffed || state.mothraOverclockTimer > 0) {
         ctx.fillStyle = state.mothraOverclockTimer > 0 ? 'rgba(253,224,71,0.55)' : 'rgba(253,224,71,0.30)';
-        ctx.fillRect(t.c * MKD.TILE + 3, t.r * MKD.TILE + 20, 18, 2);
+        ctx.fillRect(t.c * T + 3, t.r * T + 20, 18, 2);
       }
 
       let spKey = t.type;
@@ -1498,19 +1831,18 @@
 
       for (let lv = 0; lv <= t.level; lv++) {
         ctx.fillStyle = t.level === 2 ? (t.branch === 'a' ? '#38bdf8' : '#f472b6') : '#fde047';
-        ctx.fillRect(t.c * MKD.TILE + 4 + lv * 5, t.r * MKD.TILE + 1, 3, 3);
+        ctx.fillRect(t.c * T + 4 + lv * 5, t.r * T + 1, 3, 3);
       }
 
-      // Show Tower HP bar whenever damaged!
       if (t.hp < t.maxHp) {
-        const bw = 18, bx = Math.round(t.x - bw / 2), by = t.r * MKD.TILE + 21;
+        const bw = 18, bx = Math.round(t.x - bw / 2), by = t.r * T + 21;
         ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
         const hr = Math.max(0, t.hp / t.maxHp);
         ctx.fillStyle = hr > 0.5 ? '#22c55e' : (hr > 0.25 ? '#eab308' : '#ef4444');
         ctx.fillRect(bx, by, Math.ceil(bw * hr), 2);
       }
 
-      if (t.stunTimer > 0) { ctx.fillStyle = animFrame ? '#ef4444' : '#fde047'; ctx.fillRect(t.x - 4, t.y - 10, 8, 2); ctx.fillRect(t.x - 1, t.y - 13, 2, 8); }
+      if (t.stunTimer > 0) { ctx.fillStyle = animFrame ? '#c084fc' : '#fde047'; ctx.fillRect(t.x - 4, t.y - 10, 8, 2); ctx.fillRect(t.x - 1, t.y - 13, 2, 8); }
     }
 
     // EVOLVING HERO TITAN!
@@ -1532,7 +1864,6 @@
         const drawW = Math.round(sp.width * sc), drawH = Math.round(sp.height * sc);
         const flyOff = h.def.flying ? -9 + Math.round(Math.sin(state.tick * 6) * 2) : -5;
 
-        // Evolution Aura Ring (grows brighter & more dramatic at Lv6 and Lv10 ULTIMATE!)
         const auraCol = h.tier === 3 ? (h.id === 'godzilla' ? '#f97316' : '#fde047') : (h.tier === 2 && h.id === 'godzilla' ? '#f472b6' : h.def.color);
         const auraFill = h.tier === 3 ? 'rgba(249,115,22,0.22)' : 'rgba(56,189,248,0.16)';
         drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42 + (h.tier === 3 ? Math.sin(state.tick * 8) * 2 : 0)), auraFill, auraCol);
@@ -1544,16 +1875,12 @@
 
         const hx = Math.round(h.x - drawW / 2), hy = Math.round(h.y - drawH / 2 + flyOff);
         ctx.drawImage(sp, hx, hy, drawW, drawH);
-
         if (h.hitFlash > 0) { ctx.fillStyle = 'rgba(239,68,68,0.42)'; ctx.fillRect(hx + 2, hy + 2, drawW - 4, drawH - 4); }
-
-        // Tier 2 / Tier 3 Ultimate Live Aura Particles
         if (h.tier >= 2 && Math.random() < (h.tier === 3 ? 0.55 : 0.28)) {
           ctx.fillStyle = auraCol;
           ctx.fillRect(Math.round(h.x + (Math.random() - 0.5) * drawW * 0.8), Math.round(hy + Math.random() * drawH * 0.7), 2, 2);
         }
 
-        // Hero HP Bar + Level Tag
         const barW = 32, bx = Math.round(h.x - barW / 2), by = Math.max(2, hy - 7);
         ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, barW + 2, 5);
         const hRatio = Math.max(0, h.hp / h.maxHp);
@@ -1565,7 +1892,7 @@
       }
     }
 
-    // Enemies & Colossal Bosses
+    // Enemies & Colossal Bosses (+ Nightmare Shield / Enrage / Volatile visual auras!)
     const sorted = state.enemies.slice().sort((a, b) => (a.flying - b.flying) || (a.boss - b.boss) || (a.y - b.y));
     const walkFrame = Math.floor(state.tick * 6) % 2;
     for (const e of sorted) {
@@ -1581,11 +1908,15 @@
         else if (e.type === 'gigan') drawPixelCircle(e.x, e.y + 4, auraR - 4, 'rgba(20,184,166,0.14)', 'rgba(244,63,94,0.5)');
       }
 
+      if (e.nmEnraged) drawPixelCircle(e.x, e.y + 2, Math.round(drawW * 0.52), 'rgba(239,68,68,0.22)', '#ef4444');
+      if (e.nmShield > 0) drawPixelCircle(e.x, e.y + flyOff * 0.3, Math.round(drawW * 0.56), 'rgba(168,85,247,0.16)', '#c084fc');
+
       ctx.fillStyle = e.boss ? 'rgba(0,0,0,0.56)' : 'rgba(0,0,0,0.42)';
       const shW = Math.round(drawW * 0.68); ctx.fillRect(Math.round(e.x - shW / 2), Math.round(e.y + 5), shW, e.boss ? 7 : 4);
       const dx = Math.round(e.x - drawW / 2), dy = Math.round(e.y - drawH / 2 + flyOff);
       ctx.drawImage(sp, dx, dy, drawW, drawH);
 
+      if (e.nmVolatile && blink) { ctx.fillStyle = '#84cc16'; ctx.fillRect(Math.round(e.x - 1), Math.round(e.y + flyOff - 2), 3, 3); }
       if (e.freezeTimer > 0) { ctx.fillStyle = 'rgba(186,230,253,0.52)'; ctx.fillRect(dx, dy, drawW, drawH); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1; ctx.strokeRect(dx + 0.5, dy + 0.5, drawW - 1, drawH - 1); }
       else if (e.slowTimer > 0) { ctx.fillStyle = 'rgba(125,211,252,0.36)'; ctx.fillRect(dx + 2, dy + 2, drawW - 4, drawH - 4); }
       if (e.vulnTimer > 0) { ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1; ctx.strokeRect(dx + 1.5, dy + 1.5, drawW - 3, drawH - 3); }
@@ -1597,17 +1928,20 @@
       else if (e.type === 'gigan' && Math.random() < 0.45) { ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(e.x + (e.facing === 'right' ? 4 : -6)), Math.round(e.y - 2 + (Math.random() - 0.5) * 6), 2, 2); }
 
       const barW = e.boss ? Math.max(36, Math.round(drawW * 0.78)) : 14, barH = e.boss ? 4 : 2;
-      const bx = Math.round(e.x - barW / 2), by = Math.max(2, dy - (e.boss ? 7 : 4));
+      const bx = Math.round(e.x - barW / 2), by = Math.max(4, dy - (e.boss ? 7 : 4));
       ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 1, barW + 2, barH + 2);
       const ratio = Math.max(0, e.hp / e.maxHp);
-      ctx.fillStyle = e.boss ? (e.type === 'destoroyah' ? '#f43f5e' : (e.type === 'gigan' ? '#14b8a6' : '#f59e0b')) : (ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#eab308' : '#ef4444'));
+      ctx.fillStyle = e.nmEnraged ? '#ef4444' : (e.boss ? (e.type === 'destoroyah' ? '#f43f5e' : (e.type === 'gigan' ? '#14b8a6' : '#f59e0b')) : (ratio > 0.5 ? '#22c55e' : (ratio > 0.25 ? '#eab308' : '#ef4444')));
       ctx.fillRect(bx, by, Math.ceil(barW * ratio), barH);
+      // Nightmare Phase Shield bar right above HP bar!
+      if (e.nmShield > 0 && e.nmMaxShield > 0) {
+        const sRatio = Math.max(0, e.nmShield / e.nmMaxShield);
+        ctx.fillStyle = '#090b12'; ctx.fillRect(bx - 1, by - 4, barW + 2, 3);
+        ctx.fillStyle = '#c084fc'; ctx.fillRect(bx, by - 3, Math.ceil(barW * sRatio), 2);
+      }
     }
 
-    if (state.mapDef.id === 'tokyo') { ctx.fillStyle = 'rgba(148,163,184,0.16)'; for (let i = 0; i < 18; i++) ctx.fillRect(((i * 97 + Math.floor(state.tick * 70)) % MKD.W), ((i * 53 + Math.floor(state.tick * 150)) % MKD.H), 1, 5); }
-    else if (state.mapDef.id === 'skull') { for (let i = 0; i < 12; i++) { const fx = Math.round((i * 43 + Math.sin(state.tick * 1.2 + i) * 18 + MKD.W) % MKD.W), fy = Math.round((i * 29 + Math.cos(state.tick * 0.9 + i * 2) * 12 + MKD.H) % MKD.H); ctx.fillStyle = `rgba(253,224,71,${(0.28 + 0.35 * Math.abs(Math.sin(state.tick * 2.5 + i))).toFixed(2)})`; ctx.fillRect(fx, fy, 2, 2); } }
-    else if (state.mapDef.id === 'hollow') { for (let i = 0; i < 16; i++) { const mx = Math.round((i * 37 + Math.sin(state.tick + i) * 8 + MKD.W) % MKD.W), my = Math.round((MKD.H - ((i * 41 + state.tick * 24) % MKD.H))); ctx.fillStyle = i % 2 === 0 ? 'rgba(56,189,248,0.45)' : 'rgba(244,114,182,0.45)'; ctx.fillRect(mx, my, 2, 2); } }
-
+    // Beams, Projectiles, Argo, Particles
     for (const b of state.beams) {
       const alpha = Math.max(0, b.life / b.maxLife); ctx.save(); ctx.globalAlpha = alpha;
       if (b.kind === 'atomic') { ctx.strokeStyle = b.color; ctx.lineWidth = b.width + 3; ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(2, b.width - 3); ctx.beginPath(); ctx.moveTo(Math.round(b.x1), Math.round(b.y1)); ctx.lineTo(Math.round(b.x2), Math.round(b.y2)); ctx.stroke(); }
@@ -1625,6 +1959,138 @@
 
     if (state.argoPlane && MKD.SPRITES.argo) { const p = state.argoPlane; ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(Math.round(p.x - 10), Math.round(p.y + 16), 24, 6); ctx.drawImage(MKD.SPRITES.argo, Math.round(p.x - 13), Math.round(p.y - 7)); }
     for (const pt of state.particles) { ctx.fillStyle = pt.color; ctx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size); }
+
+    // ==================== ATMOSPHERIC WEATHER & NIGHTMARE CATACLYSMS ====================
+    if (!isNm) {
+      if (state.mapDef.id === 'tokyo' || state.mapDef.id === 'sf_bridge') {
+        ctx.fillStyle = 'rgba(148,163,184,0.16)';
+        for (let i = 0; i < 18; i++) ctx.fillRect(((i * 97 + Math.floor(state.tick * 70)) % MKD.W), ((i * 53 + Math.floor(state.tick * 150)) % MKD.H), 1, 5);
+      } else if (state.mapDef.id === 'skull') {
+        for (let i = 0; i < 12; i++) { const fx = Math.round((i * 43 + Math.sin(state.tick * 1.2 + i) * 18 + MKD.W) % MKD.W), fy = Math.round((i * 29 + Math.cos(state.tick * 0.9 + i * 2) * 12 + MKD.H) % MKD.H); ctx.fillStyle = `rgba(253,224,71,${(0.28 + 0.35 * Math.abs(Math.sin(state.tick * 2.5 + i))).toFixed(2)})`; ctx.fillRect(fx, fy, 2, 2); }
+      } else if (state.mapDef.id === 'hongkong') {
+        for (let i = 0; i < 16; i++) { const hx = Math.round((i * 41 + state.tick * 22) % MKD.W), hy = Math.round((i * 31 + state.tick * 16) % MKD.H); ctx.fillStyle = i % 2 === 0 ? 'rgba(34,211,238,0.28)' : 'rgba(244,114,182,0.28)'; ctx.fillRect(hx, hy, 2, 2); }
+      } else if (state.mapDef.id === 'hollow') {
+        for (let i = 0; i < 16; i++) { const mx = Math.round((i * 37 + Math.sin(state.tick + i) * 8 + MKD.W) % MKD.W), my = Math.round((MKD.H - ((i * 41 + state.tick * 24) % MKD.H))); ctx.fillStyle = i % 2 === 0 ? 'rgba(56,189,248,0.45)' : 'rgba(244,114,182,0.45)'; ctx.fillRect(mx, my, 2, 2); }
+      } else if (state.mapDef.id === 'antarctica') {
+        ctx.fillStyle = 'rgba(224,242,254,0.42)';
+        for (let i = 0; i < 26; i++) ctx.fillRect(((i * 67 + Math.floor(state.tick * 42)) % MKD.W), ((i * 43 + Math.floor(state.tick * 58)) % MKD.H), 2, 2);
+      }
+    } else if (nm) {
+      // NIGHTMARE ATMOSPHERE & URGENCY LIGHTING!
+      const w = nm.weather;
+      const hz = state.hazards;
+
+      if (w === 'storm') {
+        // Torrential slanted rain + splashes!
+        ctx.strokeStyle = 'rgba(186,230,253,0.42)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i < 72; i++) {
+          const rx = (i * 53 + Math.floor(state.tick * 240)) % MKD.W;
+          const ry = (i * 37 + Math.floor(state.tick * 360)) % MKD.H;
+          ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 10);
+        }
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(224,242,254,0.35)';
+        for (let i = 0; i < 14; i++) ctx.fillRect((i * 89 + Math.floor(state.tick * 95)) % MKD.W, (i * 61 + Math.floor(state.tick * 40)) % MKD.H, 3, 1);
+      } else if (w === 'meteors') {
+        // Flying hot embers + meteor warning reticles + falling fireballs!
+        for (let i = 0; i < 24; i++) {
+          const ex = (i * 47 + Math.floor(state.tick * 68)) % MKD.W;
+          const ey = (MKD.H - ((i * 31 + Math.floor(state.tick * 44)) % MKD.H));
+          ctx.fillStyle = i % 2 === 0 ? 'rgba(249,115,22,0.55)' : 'rgba(253,224,71,0.45)';
+          ctx.fillRect(ex, ey, 2, 2);
+        }
+        for (const m of hz.meteors) {
+          if (m.warn > 0) {
+            const pr = 14 - (0.9 - m.warn) * 8;
+            drawPixelCircle(m.tx, m.ty, Math.max(4, pr), 'rgba(239,68,68,0.22)', '#ef4444');
+            ctx.fillStyle = '#fde047'; ctx.fillRect(Math.round(m.tx - 1), Math.round(m.ty - 1), 3, 3);
+          } else {
+            ctx.strokeStyle = '#f97316'; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(m.cx, m.cy); ctx.lineTo(m.cx - 22, m.cy - 22); ctx.stroke();
+            ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(m.cx, m.cy); ctx.lineTo(m.cx - 12, m.cy - 12); ctx.stroke();
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(m.cx - 3), Math.round(m.cy - 3), 6, 6);
+          }
+        }
+      } else if (w === 'lava') {
+        // Rising volcanic ash + magma embers + active lava geysers!
+        for (let i = 0; i < 32; i++) {
+          const vx = (i * 41 + Math.round(Math.sin(state.tick * 1.6 + i) * 14) + MKD.W) % MKD.W;
+          const vy = (MKD.H - ((i * 29 + Math.floor(state.tick * 36)) % MKD.H));
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(249,115,22,0.68)' : (i % 3 === 1 ? 'rgba(253,224,71,0.52)' : 'rgba(148,163,184,0.34)');
+          ctx.fillRect(vx, vy, 2, 2);
+        }
+        for (const sp of hz.lavaSpouts) {
+          const hG = Math.round(20 * (sp.life / sp.maxLife) + 6);
+          ctx.fillStyle = '#f97316'; ctx.fillRect(Math.round(sp.x - 4), Math.round(sp.y - hG), 8, hG);
+          ctx.fillStyle = '#fef08a'; ctx.fillRect(Math.round(sp.x - 2), Math.round(sp.y - hG + 2), 4, Math.max(2, hG - 4));
+        }
+      } else if (w === 'plasma_blackout') {
+        // Neon acid rain + flickering alarm bars
+        ctx.strokeStyle = 'rgba(244,63,94,0.36)'; ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let i = 0; i < 48; i++) {
+          const rx = (i * 61 + Math.floor(state.tick * 160)) % MKD.W;
+          const ry = (i * 43 + Math.floor(state.tick * 290)) % MKD.H;
+          ctx.moveTo(rx, ry); ctx.lineTo(rx - 2, ry + 7);
+        }
+        ctx.stroke();
+      } else if (w === 'gravity_rift') {
+        // Inverted gravity floating debris & antimatter shards rising fast!
+        for (let i = 0; i < 34; i++) {
+          const gx = (i * 37 + Math.round(Math.sin(state.tick * 2 + i) * 10) + MKD.W) % MKD.W;
+          const gy = (MKD.H - ((i * 23 + Math.floor(state.tick * 58)) % MKD.H));
+          ctx.fillStyle = i % 3 === 0 ? '#c084fc' : (i % 3 === 1 ? '#fbbf24' : '#64748b');
+          ctx.fillRect(gx, gy, i % 4 === 0 ? 3 : 2, i % 4 === 0 ? 3 : 2);
+        }
+      } else if (w === 'blizzard_abyss') {
+        // Crimson-emerald blood aurora waving across the top sky + howling horizontal blizzard!
+        for (let x = 0; x < MKD.W; x += 8) {
+          const ah = 14 + Math.round(Math.sin(state.tick * 2.4 + x * 0.04) * 8);
+          ctx.fillStyle = ((x / 8) % 2 === 0) ? 'rgba(239,68,68,0.16)' : 'rgba(16,185,129,0.15)';
+          ctx.fillRect(x, 0, 8, ah);
+        }
+        ctx.fillStyle = 'rgba(241,245,249,0.58)';
+        for (let i = 0; i < 75; i++) {
+          const sx = (i * 47 + Math.floor(state.tick * 290)) % MKD.W;
+          const sy = (i * 29 + Math.floor(state.tick * 95)) % MKD.H;
+          ctx.fillRect(sx, sy, 4, 1);
+        }
+      }
+
+      // Draw forked lightning / plasma arcs!
+      for (const lb of hz.lightnings) {
+        const a = Math.max(0, lb.life / lb.maxLife);
+        ctx.save(); ctx.globalAlpha = a;
+        ctx.strokeStyle = lb.color; ctx.lineWidth = 3;
+        ctx.beginPath();
+        lb.pts.forEach((pt, idx) => { if (idx === 0) ctx.moveTo(pt.x, pt.y); else ctx.lineTo(pt.x, pt.y); });
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Dramatic Nightmare Color Tint + Pulsing Crimson Urgency Vignette!
+      ctx.fillStyle = nm.tint || 'rgba(127,29,29,0.20)';
+      ctx.fillRect(0, 0, MKD.W, MKD.H);
+
+      const bossAlive = state.enemies.some((e) => e.boss && !e.dead);
+      const lowLives = state.lives <= state.maxLives * 0.5;
+      const urgency = (bossAlive || lowLives ? 0.22 : 0.12) + 0.08 * Math.abs(Math.sin(state.tick * (bossAlive ? 5.5 : 3.0)));
+      const vig = ctx.createRadialGradient(MKD.W / 2, MKD.H / 2, MKD.H * 0.35, MKD.W / 2, MKD.H / 2, MKD.W * 0.62);
+      vig.addColorStop(0, 'rgba(0,0,0,0)');
+      vig.addColorStop(1, `rgba(185, 28, 28, ${(urgency + 0.22).toFixed(2)})`);
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, MKD.W, MKD.H);
+
+      if (hz.lightningFlash > 0) {
+        ctx.fillStyle = `rgba(224,242,254,${(hz.lightningFlash * 0.35).toFixed(2)})`;
+        ctx.fillRect(0, 0, MKD.W, MKD.H);
+      }
+    }
+
     ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center';
     for (const fl of state.floats) { ctx.fillStyle = '#090b12'; ctx.fillText(fl.text, Math.round(fl.x) + 1, Math.round(fl.y) + 1); ctx.fillStyle = fl.color; ctx.fillText(fl.text, Math.round(fl.x), Math.round(fl.y)); }
 
@@ -1633,9 +2099,9 @@
 
     if (state.bannerTimer > 0) {
       ctx.save(); ctx.globalAlpha = Math.min(1, state.bannerTimer * 1.5);
-      ctx.fillStyle = 'rgba(9,11,18,0.86)'; ctx.fillRect(44, 8, MKD.W - 88, 32);
-      ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1; ctx.strokeRect(44.5, 8.5, MKD.W - 89, 31);
-      ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047'; ctx.fillText(state.bannerText, MKD.W / 2, 22);
+      ctx.fillStyle = isNm ? 'rgba(30,6,10,0.92)' : 'rgba(9,11,18,0.86)'; ctx.fillRect(36, 8, MKD.W - 72, 32);
+      ctx.strokeStyle = isNm ? '#ef4444' : '#38bdf8'; ctx.lineWidth = 1; ctx.strokeRect(36.5, 8.5, MKD.W - 73, 31);
+      ctx.font = 'bold 10px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = isNm ? '#fca5a5' : '#fde047'; ctx.fillText(state.bannerText, MKD.W / 2, 22);
       ctx.font = '8px monospace'; ctx.fillStyle = '#e2e8f0'; ctx.fillText(state.bannerSub, MKD.W / 2, 34); ctx.restore();
     }
     if (state.empFlash > 0) { ctx.fillStyle = `rgba(239,68,68,${state.empFlash * 0.25})`; ctx.fillRect(0, 0, MKD.W, MKD.H); }
@@ -1648,7 +2114,7 @@
     if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
   }
 
-  // ==================== MENU HERO + DUAL SKILL SELECTOR ====================
+  // ==================== MENU HERO + DUAL SKILL + 6-MAP NIGHTMARE SELECTOR ====================
   function buildTowerBar() {
     const bar = $('tower-bar'); bar.innerHTML = '';
     for (const id of MKD.TOWER_ORDER) {
@@ -1675,7 +2141,6 @@
       btn.className = 'hero-pick' + (state.selectedHeroId === id ? ' active' : '');
       btn.style.setProperty('--hc', h.color);
 
-      // Show Tier 2 (evolved preview) on menu card so each Titan looks iconic!
       const sp = MKD.SPRITES[h.spriteKey][2].right[0];
       const cv = document.createElement('canvas');
       cv.width = sp.width; cv.height = sp.height; cv.className = 'hero-pick-sprite';
@@ -1728,15 +2193,44 @@
   }
 
   function renderMenuCards() {
+    const menu = $('menu-overlay');
+    if (menu) menu.classList.toggle('nightmare-active', state.nightmareMode);
+    const btnStd = $('btn-mode-normal'), btnNm = $('btn-mode-nightmare'), nmBar = $('nightmare-info-bar');
+    if (btnStd) btnStd.classList.toggle('active', !state.nightmareMode);
+    if (btnNm) btnNm.classList.toggle('active', state.nightmareMode);
+    if (nmBar) nmBar.classList.toggle('hidden', !state.nightmareMode);
+
     const grid = $('map-cards'); grid.innerHTML = '';
     MKD.MAPS.forEach((m, idx) => {
-      const card = document.createElement('button'); card.type = 'button'; card.className = 'map-card';
-      const best = state.progress.bestWave[m.id] || 0, cleared = !!state.progress.cleared[m.id];
+      const isNm = state.nightmareMode;
+      const paths = MKD.getMapPaths(m);
+      const saveKey = isNm ? `${m.id}_nm` : m.id;
+      const best = state.progress.bestWave[saveKey] || 0, cleared = !!state.progress.cleared[saveKey];
+
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'map-card' + (isNm ? ' nm-card' : '');
+
       const mini = document.createElement('canvas'); mini.width = MKD.W; mini.height = MKD.H; mini.className = 'map-thumb';
       const mctx = mini.getContext('2d'); mctx.imageSmoothingEnabled = false;
-      mctx.drawImage(MKD.renderMapCanvas(m, MKD.buildMapGrid(m)), 0, 0);
+      mctx.drawImage(MKD.renderMapCanvas(m, MKD.buildMapGrid(m), isNm), 0, 0);
+
+      const diffClass = m.difficulty === 'titan' ? 'diff-titan' : (m.difficulty === 'hard' ? 'diff-hard' : 'diff-normal');
+      const badgesHtml = `
+        <div class="map-badges">
+          <span class="mbadge ${diffClass}">${m.diffLabel.toUpperCase()}</span>
+          ${paths.length > 1 ? '<span class="mbadge lane-multi">2 ROTAS</span>' : '<span class="mbadge lane-one">1 ROTA</span>'}
+          ${isNm && m.nightmare ? `<span class="mbadge nm-hazard">${m.nightmare.badge}</span>` : ''}
+        </div>
+      `;
+
       const meta = document.createElement('div'); meta.className = 'map-meta';
-      meta.innerHTML = `<div class="map-title">${m.name} ${cleared ? '★' : ''}</div><div class="map-sub">${m.subtitle}</div><div class="map-best">${best > 0 ? `Recorde: Onda ${best}/${MKD.WAVES.length}` : 'Novo Setor Monarch'}</div>`;
+      meta.innerHTML = `
+        ${badgesHtml}
+        <div class="map-title">${isNm ? '☠ ' : ''}${m.name} ${cleared ? (isNm ? '☠★' : '★') : ''}</div>
+        <div class="map-sub">${isNm && m.nightmare ? m.nightmare.name : m.subtitle}</div>
+        <div class="map-best">${best > 0 ? `Recorde${isNm ? ' Nightmare' : ''}: Onda ${best}/${MKD.WAVES.length}` : (isNm ? '⚠ Desafio Nightmare +65% HP' : 'Novo Setor Monarch')}</div>
+      `;
       card.appendChild(mini); card.appendChild(meta);
       card.addEventListener('click', () => startMap(idx));
       grid.appendChild(card);
@@ -1771,6 +2265,9 @@
     canvas.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { const pt = canvasCoords(e); state.hoverTile = { c: Math.floor(pt.x / MKD.TILE), r: Math.floor(pt.y / MKD.TILE) }; } });
     canvas.addEventListener('pointerleave', () => { state.hoverTile = null; });
 
+    $('btn-mode-normal').addEventListener('click', () => { state.nightmareMode = false; MKD.Audio.play('place'); renderMenuCards(); });
+    $('btn-mode-nightmare').addEventListener('click', () => { state.nightmareMode = true; MKD.Audio.play('nightmare_alarm'); haptic(45); renderMenuCards(); });
+
     $('btn-wave').addEventListener('click', startNextWave);
     $('btn-argo').addEventListener('click', () => { if (state.argoCharge < 100 && !state.argoMode) return; state.argoMode = !state.argoMode; state.heroMoveMode = false; state.selectedTower = null; MKD.Audio.play('place'); updateHUD(); });
     $('btn-hero-move').addEventListener('click', () => { if (!state.hero) return; state.heroMoveMode = !state.heroMoveMode; state.argoMode = false; state.selectedTower = null; if (state.heroMoveMode) $('build-tip').textContent = `Toque em qualquer ponto do mapa para mover ${state.hero.def.name}!`; MKD.Audio.play('place'); updateHUD(); });
@@ -1789,6 +2286,7 @@
     $('tab-heroes').addEventListener('click', () => { state.dossierTab = 'heroes'; renderDossier(); });
     $('tab-towers').addEventListener('click', () => { state.dossierTab = 'towers'; renderDossier(); });
     $('tab-enemies').addEventListener('click', () => { state.dossierTab = 'enemies'; renderDossier(); });
+    $('tab-nightmare').addEventListener('click', () => { state.dossierTab = 'nightmare'; renderDossier(); });
 
     $('btn-upgrade').addEventListener('click', upgradeLv2);
     $('btn-branch-a').addEventListener('click', () => upgradeBranch('a'));
