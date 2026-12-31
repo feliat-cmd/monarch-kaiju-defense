@@ -323,8 +323,16 @@
           item.className = 'evo-cell' + (t === 3 ? ' evo-ult' : '');
           const sp = MKD.SPRITES[h.spriteKey][t].right[0];
           const cv = document.createElement('canvas');
-          cv.width = sp.width; cv.height = sp.height; cv.className = 'evo-sprite';
-          const sctx = cv.getContext('2d'); sctx.imageSmoothingEnabled = false; sctx.drawImage(sp, 0, 0);
+          if (t === 3) {
+            cv.width = 54; cv.height = 54; cv.className = 'evo-sprite';
+            const sctx = cv.getContext('2d'); sctx.imageSmoothingEnabled = false;
+            drawUltimateAura(sctx, h.id, 27, 27, sp.width, sp.height, 1.35, 'back');
+            sctx.drawImage(sp, Math.round((54 - sp.width) / 2), Math.round((54 - sp.height) / 2));
+            drawUltimateAura(sctx, h.id, 27, 27, sp.width, sp.height, 1.35, 'front');
+          } else {
+            cv.width = sp.width; cv.height = sp.height; cv.className = 'evo-sprite';
+            const sctx = cv.getContext('2d'); sctx.imageSmoothingEnabled = false; sctx.drawImage(sp, 0, 0);
+          }
           const lbl = document.createElement('span'); lbl.textContent = labels[t];
           item.appendChild(cv); item.appendChild(lbl);
           evoStrip.appendChild(item);
@@ -1863,16 +1871,17 @@
   }
 
   // ==================== LAYERED 16-BIT PIXEL ART RENDER PIPELINE ====================
-  function drawPixelLine(x1, y1, x2, y2, color, thick) {
+  function drawPixelLine(x1, y1, x2, y2, color, thick, g) {
+    const c = g || ctx;
     let ix1 = Math.round(x1), iy1 = Math.round(y1), ix2 = Math.round(x2), iy2 = Math.round(y2);
     const dx = Math.abs(ix2 - ix1), dy = Math.abs(iy2 - iy1);
     const sx = ix1 < ix2 ? 1 : -1, sy = iy1 < iy2 ? 1 : -1;
     let err = dx - dy;
     const sz = Math.max(1, Math.round(thick || 1));
     const half = Math.floor(sz / 2);
-    ctx.fillStyle = color;
+    c.fillStyle = color;
     while (true) {
-      ctx.fillRect(ix1 - half, iy1 - half, sz, sz);
+      c.fillRect(ix1 - half, iy1 - half, sz, sz);
       if (ix1 === ix2 && iy1 === iy2) break;
       const e2 = err * 2;
       if (e2 > -dy) { err -= dy; ix1 += sx; }
@@ -1880,45 +1889,48 @@
     }
   }
 
-  function drawElectricBeam(x1, y1, x2, y2, color, width) {
+  function drawElectricBeam(x1, y1, x2, y2, color, width, g, seed) {
+    const c = g || ctx;
     const segs = 5;
     const dx = x2 - x1, dy = y2 - y1, len = Math.max(1, Math.hypot(dx, dy));
     const nx = -dy / len, ny = dx / len;
+    const sOff = seed || 0;
     let px = x1, py = y1;
     for (let i = 1; i <= segs; i++) {
       const t = i / segs;
-      const jit = i === segs ? 0 : (Math.sin(state.tick * 45 + i * 7.3) * 5 + (Math.random() - 0.5) * 4);
+      const jit = i === segs ? 0 : Math.sin((state.tick * 42) + i * 7.3 + sOff) * 3.8;
       const nxP = x1 + dx * t + nx * jit;
       const nyP = y1 + dy * t + ny * jit;
-      drawPixelLine(px, py, nxP, nyP, color, width + 1);
-      drawPixelLine(px, py, nxP, nyP, '#ffffff', 1);
+      drawPixelLine(px, py, nxP, nyP, color, (width || 2) + 1, c);
+      drawPixelLine(px, py, nxP, nyP, '#ffffff', 1, c);
       px = nxP; py = nyP;
     }
   }
 
   // Authentic Bresenham / Midpoint Pixel Circle (zero blurry anti-aliased vectors!)
-  function drawPixelCircle(cx, cy, r, fill, stroke, dashed) {
+  function drawPixelCircle(cx, cy, r, fill, stroke, dashed, g) {
+    const c = g || ctx;
     const icx = Math.round(cx), icy = Math.round(cy), ir = Math.max(1, Math.round(r));
     if (fill) {
-      ctx.fillStyle = fill;
+      c.fillStyle = fill;
       for (let dy = -ir; dy <= ir; dy++) {
         const span = Math.floor(Math.sqrt(ir * ir - dy * dy));
-        ctx.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+        c.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
       }
     }
     if (stroke) {
-      ctx.fillStyle = stroke;
+      c.fillStyle = stroke;
       let x = ir, y = 0, err = 1 - ir, step = 0;
       while (x >= y) {
         if (!dashed || (step % 3 !== 0)) {
-          ctx.fillRect(icx + x, icy + y, 1, 1);
-          ctx.fillRect(icx + y, icy + x, 1, 1);
-          ctx.fillRect(icx - y, icy + x, 1, 1);
-          ctx.fillRect(icx - x, icy + y, 1, 1);
-          ctx.fillRect(icx - x, icy - y, 1, 1);
-          ctx.fillRect(icx - y, icy - x, 1, 1);
-          ctx.fillRect(icx + y, icy - x, 1, 1);
-          ctx.fillRect(icx + x, icy - y, 1, 1);
+          c.fillRect(icx + x, icy + y, 1, 1);
+          c.fillRect(icx + y, icy + x, 1, 1);
+          c.fillRect(icx - y, icy + x, 1, 1);
+          c.fillRect(icx - x, icy + y, 1, 1);
+          c.fillRect(icx - x, icy - y, 1, 1);
+          c.fillRect(icx - y, icy - x, 1, 1);
+          c.fillRect(icx + y, icy - x, 1, 1);
+          c.fillRect(icx + x, icy - y, 1, 1);
         }
         y++; step++;
         if (err < 0) err += 2 * y + 1;
@@ -1926,6 +1938,194 @@
       }
     }
   }
+
+  // Crisp perspective ground ellipse in pixel art (no clipped huge circles under feet!)
+  function drawPixelEllipse(cx, cy, rx, ry, fill, stroke, dashed, g) {
+    const c = g || ctx;
+    const icx = Math.round(cx), icy = Math.round(cy);
+    const irx = Math.max(1, Math.round(rx)), iry = Math.max(1, Math.round(ry));
+    if (fill) {
+      c.fillStyle = fill;
+      for (let dy = -iry; dy <= iry; dy++) {
+        const span = Math.floor(irx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (iry * iry))));
+        c.fillRect(icx - span, icy + dy, span * 2 + 1, 1);
+      }
+    }
+    if (stroke) {
+      c.fillStyle = stroke;
+      const steps = Math.max(24, (irx + iry) * 2);
+      for (let i = 0; i < steps; i++) {
+        if (dashed && i % 3 === 0) continue;
+        const a = (i / steps) * Math.PI * 2;
+        c.fillRect(Math.round(icx + Math.cos(a) * irx), Math.round(icy + Math.sin(a) * iry), 1, 1);
+      }
+    }
+  }
+
+  // ==================== SIGNATURE ULTIMATE TITAN AURAS (Lv.10★) ====================
+  // Each Ultimate Titan has a distinct 2-layer ('back' behind sprite + 'front' above sprite) pixel-art aura!
+  function drawUltimateAura(g, heroId, cx, cy, drawW, drawH, tick, layer) {
+    const c = g || ctx;
+    const r = Math.max(14, Math.round(Math.max(drawW, drawH) * 0.46));
+    const groundY = Math.round(cy + drawH * 0.36);
+    const pulse = Math.sin(tick * 6);
+
+    if (heroId === 'godzilla') {
+      // === BURNING GODZILLA: THERMONUCLEAR INFERNO AURA ===
+      if (layer === 'back') {
+        // Perspective molten lava ground rings + expanding heat-wave halo
+        drawPixelEllipse(cx, groundY, r + 5, Math.round(r * 0.44), 'rgba(220,38,38,0.28)', '#ef4444', false, c);
+        drawPixelEllipse(cx, groundY, Math.max(6, r - 1 + Math.round(pulse * 1.5)), Math.round(r * 0.30), 'rgba(249,115,22,0.28)', '#fde047', true, c);
+        const waveR = r + 1 + Math.round((tick * 12) % 7);
+        drawPixelCircle(cx, cy, waveR, null, 'rgba(249,115,22,0.45)', true, c);
+        // Evenly distributed tapered blazing flame crown behind Godzilla (left, top-back, right)!
+        for (let i = -3; i <= 3; i++) {
+          const fx = Math.round(cx + i * (r * 0.28));
+          const arch = 1 - Math.abs(i) * 0.14;
+          const fh = Math.round((10 + Math.abs(Math.sin(tick * 8.5 + i * 1.4)) * 10) * arch);
+          const baseY = Math.round(groundY - 2);
+          c.fillStyle = '#dc2626'; c.fillRect(fx - 2, baseY - fh + 3, 5, fh - 2);
+          c.fillStyle = '#f97316'; c.fillRect(fx - 1, baseY - fh + 1, 3, fh - 1);
+          c.fillStyle = '#fde047'; c.fillRect(fx, baseY - fh, 1, Math.max(3, Math.round(fh * 0.6)));
+        }
+      } else {
+        // Front rising molten embers & twin shoulder fire wisps!
+        for (let i = 0; i < 10; i++) {
+          const phase = (tick * 1.8 + i * 0.37) % 1;
+          const ex = Math.round(cx + Math.sin(i * 2.4 + tick * 4) * (r * 0.92));
+          const ey = Math.round(groundY - phase * (drawH + 10));
+          const sz = phase < 0.4 ? 2 : 1;
+          c.fillStyle = phase < 0.35 ? '#ffffff' : (phase < 0.7 ? '#fde047' : '#f97316');
+          c.fillRect(ex, ey, sz, sz);
+        }
+        for (const side of [-1, 1]) {
+          const sx = Math.round(cx + side * (r * 0.78));
+          const sy = Math.round(cy - 1 + Math.sin(tick * 11 + side) * 4);
+          c.fillStyle = '#dc2626'; c.fillRect(sx - 1, sy + 1, 3, 4);
+          c.fillStyle = '#f97316'; c.fillRect(sx - 1, sy, 3, 3);
+          c.fillStyle = '#fef08a'; c.fillRect(sx, sy - 1, 1, 2);
+        }
+      }
+    } else if (heroId === 'kong') {
+      // === REI KONG IMPERIAL: HOLLOW EARTH GOLDEN RUNES + B.E.A.S.T LIGHTNING AURA ===
+      if (layer === 'back') {
+        // Elliptical golden royal ground seal + rotating Hollow Earth cyan rune pillars
+        drawPixelEllipse(cx, groundY, r + 5, Math.round(r * 0.45), 'rgba(234,179,8,0.20)', '#eab308', false, c);
+        drawPixelEllipse(cx, groundY, Math.max(6, r - 2), Math.round(r * 0.30), 'rgba(56,189,248,0.16)', '#38bdf8', true, c);
+        for (let i = 0; i < 6; i++) {
+          const a = tick * 1.9 + (i * Math.PI) / 3;
+          const rx = Math.round(cx + Math.cos(a) * (r + 4));
+          const ry = Math.round(groundY + Math.sin(a) * (r * 0.42));
+          c.fillStyle = i % 2 === 0 ? '#fde047' : '#38bdf8';
+          c.fillRect(rx - 1, ry - 2, 3, 4);
+          c.fillStyle = '#ffffff'; c.fillRect(rx, ry - 1, 1, 2);
+        }
+      } else {
+        // Crackling B.E.A.S.T electric cyan/gold lightning arcs orbiting around Kong!
+        for (let i = 0; i < 3; i++) {
+          const a1 = tick * 3.8 + i * 2.1;
+          const a2 = a1 + 1.15;
+          const x1 = cx + Math.cos(a1) * (r * 0.88), y1 = cy + Math.sin(a1) * (r * 0.72);
+          const x2 = cx + Math.cos(a2) * (r * 0.94), y2 = cy + Math.sin(a2) * (r * 0.78);
+          const col = i === 1 ? '#fde047' : '#38bdf8';
+          drawElectricBeam(x1, y1, x2, y2, col, 1, c, i * 11 + tick * 5);
+        }
+        for (let i = 0; i < 6; i++) {
+          const a = tick * 2.6 + i * 1.05;
+          const sx = Math.round(cx + Math.cos(a) * (r * 0.96));
+          const sy = Math.round(cy + Math.sin(a * 1.3) * (r * 0.65));
+          c.fillStyle = i % 2 === 0 ? '#a5f3fc' : '#fde047';
+          c.fillRect(sx, sy, 2, 2);
+        }
+      }
+    } else if (heroId === 'shimo') {
+      // === SHIMO AURORA BOREAL: HIGH PRISMATIC AURORA RIBBON + 3D ORBITING ICE DIAMONDS ===
+      if (layer === 'back') {
+        // Elliptical frost-aurora ground rings
+        drawPixelEllipse(cx, groundY, r + 5, Math.round(r * 0.42), 'rgba(56,189,248,0.18)', '#38bdf8', false, c);
+        drawPixelEllipse(cx, groundY, Math.max(6, r - 2), Math.round(r * 0.28), 'rgba(192,132,252,0.20)', '#c084fc', true, c);
+        // High Waving Borealis Ribbon Curtain arching cleanly ABOVE Shimo's crystal crown!
+        const ribCols = ['#34d399', '#22d3ee', '#c084fc'];
+        for (let xOff = -r - 3; xOff <= r + 3; xOff += 2) {
+          const u = (xOff + r + 3) / Math.max(1, (r + 3) * 2);
+          const arch = Math.sin(u * Math.PI) * (drawH * 0.50);
+          const wave = Math.sin(tick * 4.2 + xOff * 0.22) * 2.5;
+          const ry = Math.round(cy - drawH * 0.26 - arch + wave);
+          const colIdx = Math.floor((u * 3 + tick * 0.7) % 3);
+          c.fillStyle = ribCols[colIdx];
+          c.fillRect(Math.round(cx + xOff), ry, 2, 4);
+          c.fillStyle = 'rgba(255,255,255,0.8)';
+          c.fillRect(Math.round(cx + xOff), ry, 2, 1);
+        }
+        // Orbiting Ice Diamonds (back half of 3D orbit)
+        for (let i = 0; i < 4; i++) {
+          const a = tick * 2.4 + (i * Math.PI) / 2;
+          if (Math.sin(a) < 0) {
+            const dx = Math.round(cx + Math.cos(a) * (r + 4));
+            const dy = Math.round(cy + Math.sin(a) * (r * 0.42));
+            c.fillStyle = i % 2 === 0 ? '#34d399' : '#c084fc';
+            c.fillRect(dx - 1, dy - 2, 3, 5); c.fillRect(dx - 2, dy - 1, 5, 3);
+            c.fillStyle = '#ffffff'; c.fillRect(dx, dy - 1, 1, 3);
+          }
+        }
+      } else {
+        // Orbiting Ice Diamonds (front half of 3D orbit!) + drifting aurora snow
+        for (let i = 0; i < 4; i++) {
+          const a = tick * 2.4 + (i * Math.PI) / 2;
+          if (Math.sin(a) >= 0) {
+            const dx = Math.round(cx + Math.cos(a) * (r + 4));
+            const dy = Math.round(cy + Math.sin(a) * (r * 0.42));
+            c.fillStyle = '#070a12'; c.fillRect(dx - 2, dy - 3, 5, 7);
+            c.fillStyle = i % 2 === 0 ? '#38bdf8' : '#e879f9';
+            c.fillRect(dx - 1, dy - 2, 3, 5); c.fillRect(dx - 2, dy - 1, 5, 3);
+            c.fillStyle = '#ffffff'; c.fillRect(dx, dy - 1, 1, 3);
+          }
+        }
+        for (let i = 0; i < 6; i++) {
+          const phase = (tick * 1.1 + i * 0.41) % 1;
+          const fx = Math.round(cx + Math.sin(tick * 2 + i * 2.1) * (r + 2));
+          const fy = Math.round(cy - r * 0.7 + phase * (drawH + 6));
+          c.fillStyle = i % 3 === 0 ? '#34d399' : (i % 3 === 1 ? '#e0f2fe' : '#c084fc');
+          c.fillRect(fx, fy, 2, 2);
+        }
+      }
+    } else if (heroId === 'mothra') {
+      // === MOTHRA SERAFIM CELESTIAL: ROTATING SOLAR RAYS + DIVINE MANDALA + 4-POINT STARS ===
+      if (layer === 'back') {
+        const rayLen = r + 7 + Math.round(pulse * 2);
+        for (let i = 0; i < 8; i++) {
+          const a = tick * 0.95 + (i * Math.PI) / 4;
+          const rx = cx + Math.cos(a) * rayLen, ry = cy + Math.sin(a) * rayLen;
+          const col = i % 2 === 0 ? 'rgba(253,224,71,0.62)' : 'rgba(244,114,182,0.48)';
+          drawPixelLine(cx, cy, rx, ry, col, i % 2 === 0 ? 2 : 1, c);
+        }
+        drawPixelCircle(cx, cy, r + 3, 'rgba(253,224,71,0.14)', '#fde047', false, c);
+        drawPixelCircle(cx, cy, Math.max(8, r - 3), 'rgba(255,255,255,0.10)', '#fbcfe8', true, c);
+      } else {
+        for (let i = 0; i < 5; i++) {
+          const a = -tick * 1.8 + (i * Math.PI * 2) / 5;
+          const sx = Math.round(cx + Math.cos(a) * (r + 3));
+          const sy = Math.round(cy + Math.sin(a) * (r * 0.85));
+          const big = Math.sin(tick * 8 + i * 1.9) > 0;
+          c.fillStyle = i % 2 === 0 ? '#fde047' : '#fbcfe8';
+          if (big) {
+            c.fillRect(sx, sy - 2, 1, 5); c.fillRect(sx - 2, sy, 5, 1);
+            c.fillStyle = '#ffffff'; c.fillRect(sx, sy, 1, 1);
+          } else {
+            c.fillRect(sx, sy - 1, 1, 3); c.fillRect(sx - 1, sy, 3, 1);
+          }
+        }
+        for (let i = 0; i < 6; i++) {
+          const phase = (tick * 1.2 + i * 0.33) % 1;
+          const px = Math.round(cx + Math.cos(i * 1.7 + tick) * (r * 0.9));
+          const py = Math.round(cy - 4 + phase * (drawH * 0.75 + 6));
+          c.fillStyle = i % 2 === 0 ? '#ffffff' : '#fde047';
+          c.fillRect(px, py, 1, 1);
+        }
+      }
+    }
+  }
+  MKD.drawUltimateAura = drawUltimateAura;
 
   function render() {
     if (!ctx) return;
@@ -2113,15 +2313,15 @@
         const drawW = Math.round(sp.width * sc), drawH = Math.round(sp.height * sc);
         const flyOff = h.def.flying ? -9 + Math.round(Math.sin(state.tick * 6) * 2) : -5;
 
-        const auraCol = h.tier === 3
-          ? (h.id === 'godzilla' ? '#f97316' : (h.id === 'shimo' ? (animFrame ? '#34d399' : '#c084fc') : '#fde047'))
-          : (h.tier === 2
+        if (h.tier === 3) {
+          drawUltimateAura(ctx, h.id, h.x, h.y + flyOff, drawW, drawH, state.tick, 'back');
+        } else {
+          const auraCol = h.tier === 2
             ? (h.id === 'godzilla' ? '#f472b6' : (h.id === 'mothra' ? '#22d3ee' : (h.id === 'shimo' ? '#06b6d4' : h.def.color)))
-            : h.def.color);
-        const auraFill = h.tier === 3
-          ? (h.id === 'shimo' ? 'rgba(52,211,153,0.16)' : 'rgba(249,115,22,0.18)')
-          : (h.tier === 2 && h.id === 'mothra' ? 'rgba(34,211,238,0.16)' : 'rgba(56,189,248,0.12)');
-        drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42 + (h.tier === 3 ? Math.sin(state.tick * 8) * 2 : 0)), auraFill, auraCol, false);
+            : h.def.color;
+          const auraFill = (h.tier === 2 && h.id === 'mothra') ? 'rgba(34,211,238,0.16)' : 'rgba(56,189,248,0.12)';
+          drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.42), auraFill, auraCol, false);
+        }
         if (h.furyTimer > 0) drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.54), 'rgba(253,224,71,0.14)', '#fde047');
         if (state.heroMoveMode) drawPixelCircle(h.x, h.y + 4, Math.round(drawW * 0.56), null, '#fde047', true);
 
@@ -2134,11 +2334,11 @@
           const fsp = (h.facing === 'right' ? tierPair.flashRight : tierPair.flashLeft)[frameIdx];
           if (fsp) { ctx.save(); ctx.globalAlpha = 0.65; ctx.drawImage(fsp, hx, hy, drawW, drawH); ctx.restore(); }
         }
-        if (h.tier >= 2 && Math.random() < (h.tier === 3 ? 0.55 : 0.28)) {
-          ctx.fillStyle = auraCol;
+        if (h.tier === 2 && Math.random() < 0.28) {
+          ctx.fillStyle = h.id === 'godzilla' ? '#f472b6' : (h.id === 'mothra' ? '#22d3ee' : h.def.color);
           ctx.fillRect(Math.round(h.x + (Math.random() - 0.5) * drawW * 0.8), Math.round(hy + Math.random() * drawH * 0.7), 2, 2);
         }
-        heroBarPos = { hy };
+        heroBarPos = { hy, drawW, drawH, flyOff };
       }
     }
 
@@ -2383,12 +2583,15 @@
       }
     }
 
-    // CRISP HERO HP BAR & LEVEL LABEL (ABOVE NIGHTMARE TINT!)
+    // CRISP HERO ULTIMATE FRONT AURA & HP BAR (ABOVE NIGHTMARE TINT!)
     if (h) {
       if (!h.alive) {
         ctx.font = 'bold 8px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fde047';
         ctx.fillText(`${Math.ceil(h.respawnTimer)}s`, Math.round(h.rallyX), Math.round(h.rallyY) + 3);
       } else if (heroBarPos) {
+        if (h.tier === 3) {
+          drawUltimateAura(ctx, h.id, h.x, h.y + heroBarPos.flyOff, heroBarPos.drawW, heroBarPos.drawH, state.tick, 'front');
+        }
         const barW = 32, bx = Math.round(h.x - barW / 2), by = Math.max(4, heroBarPos.hy - 7);
         ctx.fillStyle = '#070a12'; ctx.fillRect(bx - 1, by - 1, barW + 2, 5);
         const hRatio = Math.max(0, h.hp / h.maxHp);
@@ -2468,14 +2671,24 @@
     const h = MKD.HEROES[state.selectedHeroId] || MKD.HEROES.godzilla;
     const tierPair = MKD.SPRITES[h.spriteKey] && MKD.SPRITES[h.spriteKey][state.menuPreviewTier];
     if (!tierPair) return;
+    const nowSec = performance.now() / 1000;
     const frameSeq = [0, 1, 0, 2]; // walk1 -> walk2 -> walk1 -> attack/roar!
-    const fIdx = frameSeq[Math.floor(performance.now() / 420) % frameSeq.length];
+    const fIdx = frameSeq[Math.floor(nowSec / 0.42) % frameSeq.length];
     const sp = tierPair.right[fIdx];
-    if (cv.width !== sp.width || cv.height !== sp.height) { cv.width = sp.width; cv.height = sp.height; }
+    const isUlt = state.menuPreviewTier === 3;
+    const targetW = isUlt ? 56 : sp.width;
+    const targetH = isUlt ? 56 : sp.height;
+    if (cv.width !== targetW || cv.height !== targetH) { cv.width = targetW; cv.height = targetH; }
     const pctx = cv.getContext('2d');
     pctx.imageSmoothingEnabled = false;
     pctx.clearRect(0, 0, cv.width, cv.height);
-    pctx.drawImage(sp, 0, 0);
+    if (isUlt) {
+      drawUltimateAura(pctx, h.id, 28, 28, sp.width, sp.height, nowSec, 'back');
+      pctx.drawImage(sp, Math.round((56 - sp.width) / 2), Math.round((56 - sp.height) / 2));
+      drawUltimateAura(pctx, h.id, 28, 28, sp.width, sp.height, nowSec, 'front');
+    } else {
+      pctx.drawImage(sp, 0, 0);
+    }
   }
 
   function renderHeroShowcase() {
@@ -2507,6 +2720,13 @@
         b.addEventListener('click', () => { state.menuPreviewTier = t; MKD.Audio.play('place'); renderHeroShowcase(); });
         evoWrap.appendChild(b);
       }
+    }
+    const stageBox = document.querySelector('.hero-stage-box');
+    if (stageBox) {
+      const ultCols = { godzilla: '#f97316', kong: '#eab308', shimo: '#34d399', mothra: '#fde047' };
+      const isUlt = state.menuPreviewTier === 3;
+      stageBox.style.borderColor = isUlt ? (ultCols[h.id] || '#fde047') : '#38bdf8';
+      stageBox.style.boxShadow = isUlt ? `0 0 14px ${ultCols[h.id] || '#fde047'}88, inset 0 0 12px ${ultCols[h.id] || '#fde047'}44` : 'none';
     }
     updateMenuPreviewAnim();
   }
